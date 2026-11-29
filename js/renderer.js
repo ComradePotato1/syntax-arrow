@@ -1,0 +1,777 @@
+import { colorToCss, collectTokens } from './state.js';
+
+const SVG_NS = 'http://www.w3.org/2000/svg';
+
+function el(tag, attrs = {}, children = []) {
+  const node = document.createElementNS(SVG_NS, tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (v !== undefined && v !== null && v !== '') node.setAttribute(k, String(v));
+  }
+  for (const ch of children) {
+    if (typeof ch === 'string') node.appendChild(document.createTextNode(ch));
+    else if (ch) node.appendChild(ch);
+  }
+  return node;
+}
+
+function parseLenPx(val, unitHint = 'em', fallbackPx = 18.75) {
+  if (val === undefined || val === null || val === '') return fallbackPx;
+  const s = String(val).trim();
+  const num = parseFloat(s);
+  if (Number.isNaN(num)) return fallbackPx;
+  if (s.endsWith('pt')) return num * 1.333;
+  if (s.endsWith('ex') || (!s.endsWith('em') && unitHint === 'ex')) return num * 7.5;
+  return num * 15;
+}
+
+function formatInlineLatex(rawText, opts = {}) {
+  let raw = (rawText || '').trim();
+  let strike = Boolean(opts.strike);
+  let bold = Boolean(opts.bold);
+  let italic = Boolean(opts.italic);
+  let smallCaps = Boolean(opts.smallCaps);
+  let color = opts.color || '';
+
+  let changed = true;
+  while (changed) {
+    changed = false;
+    const stM = raw.match(/^\\st\{([\s\S]*)\}$/);
+    if (stM) { strike = true; raw = stM[1].replace(/^\\mbox\{([\s\S]*)\}$/, '$1'); changed = true; continue; }
+    const priM = raw.match(/^\\primary\{([\s\S]*)\}$/);
+    if (priM) { bold = true; raw = priM[1]; changed = true; continue; }
+    const secM = raw.match(/^\\secondary\{([\s\S]*)\}$/);
+    if (secM) { italic = true; raw = secM[1]; changed = true; continue; }
+    const scM = raw.match(/^\\textsc\{([\s\S]*)\}$/);
+    if (scM) { smallCaps = true; raw = scM[1]; changed = true; continue; }
+  }
+
+  if (raw === '\\gap' && !opts.index) {
+    return {
+      isGapOnly: true,
+      segments: [],
+      strike,
+      bold,
+      italic,
+      smallCaps,
+      color,
+      approxWidth: 26,
+    };
+  }
+
+  let s = raw
+    .replace(/\$\\ldots\$|\\ldots/g, '…')
+    .replace(/\$\\emptyset\$|\\emptyset/g, '∅')
+    .replace(/\$\\varphi\$|\\varphi/g, 'φ')
+    .replace(/\$\\lambda\$/g, 'λ')
+    .replace(/\\ja\b/g, '✓')
+    .replace(/\\nej\b/g, '✗')
+    .replace(/\\gap/g, '____')
+    .replace(/\\wh\b/g, 'wh')
+    .replace(/\\Wh\b/g, 'Wh')
+    .replace(/\\vP\b/g, 'vP')
+    .replace(/\\littlev\b/g, 'v')
+    .replace(/\\Merge\b/g, 'MERGE')
+    .replace(/\\Agree\b/g, 'AGREE')
+    .replace(/\\abar\b/g, '\\xbar{A}')
+    .replace(/\\ol(?:\[[^\]]*\])?\{([^}]*)\}/g, '$1')
+    .replace(/\\pbr\{([^}]*)\}/g, '[ $1 ]')
+    .replace(/\\sbr\{([^}]*)\}/g, '[ $1 ]')
+    .replace(/\\br\{([^}]*)\}/g, '[ $1 ]')
+    .replace(/\\textit\{([^}]*)\}/g, '$1')
+    .replace(/\\textbf\{([^}]*)\}/g, '$1');
+
+  if (opts.index && opts.index.trim()) {
+    s += `\\ind{${opts.index.trim()}}`;
+  }
+
+  function formatFeatMacro(satPrefix, kind, val) {
+    const up = (val || '').replace(/\$\\varphi\$|\\varphi/g, 'φ').toUpperCase();
+    let sym = `[${up}]`;
+    if (kind === 'mf') sym = `[•${up}•]`;
+    else if (kind === 'hf') sym = `[+${up}+]`;
+    else if (kind === 'af') sym = `[⋆${up}⋆]`;
+    else if (kind === 'mvf') sym = `[∧${up}∧]`;
+    return sym + (satPrefix === 's' ? '✓' : '');
+  }
+
+  // Expand \textsubscript{...} containing linear features/text into sub segments
+  function pushExpandedSub(subBody) {
+    const clean = subBody
+      .replace(/\\(s?)(mf|hf|af|mvf|feature)\{([^{}]*(?:\{[^{}]*\}[^{}]*)*)\}/g, (_, sp, k, v) => formatFeatMacro(sp, k, v))
+      .replace(/✓/g, '✓');
+    segments.push({ text: clean, sub: true, smallCaps: true });
+  }
+
+  const segments = [];
+  const tokenRegex = /\\xbar\{([^}]*)\}|\\head\{([^}]*)\}|\\(past|pres)\b|\\tr\{([^}]*)\}|\\ind\{([^}]*)\}|\\textsubscript\{([^{}]*(?:\{[^{}]*\}[^{}]*)*)\}|\\spec\{([^}]*)\}|\\comp\{([^}]*)\}|\\textsc\{([^}]*)\}|\\lb\{([^}]*)\}\{([^}]*)\}|\\(s?)(mf|hf|af|mvf|feature)\{([^}]*)\}|\$([^$]+)\$/g;
+  let last = 0;
+  let m;
+  while ((m = tokenRegex.exec(s)) !== null) {
+    if (m.index > last) {
+      segments.push({ text: s.slice(last, m.index) });
+    }
+    if (m[1] !== undefined) {
+      segments.push({ text: m[1], overbar: true });
+    } else if (m[2] !== undefined) {
+      segments.push({ text: m[2] });
+      segments.push({ text: '0', sup: true });
+    } else if (m[3] === 'past') {
+      segments.push({ text: 'Tns' });
+      segments.push({ text: 'PAST', sub: true, smallCaps: true });
+    } else if (m[3] === 'pres') {
+      segments.push({ text: 'Tns' });
+      segments.push({ text: 'PRES', sub: true, smallCaps: true });
+    } else if (m[4] !== undefined) {
+      segments.push({ text: 't', italic: true });
+      segments.push({ text: m[4], sub: true });
+    } else if (m[5] !== undefined) {
+      segments.push({ text: m[5], sub: true });
+    } else if (m[6] !== undefined) {
+      pushExpandedSub(m[6]);
+    } else if (m[7] !== undefined) {
+      segments.push({ text: `[Spec, ${m[7]}]` });
+    } else if (m[8] !== undefined) {
+      segments.push({ text: `[Comp, ${m[8]}]` });
+    } else if (m[9] !== undefined) {
+      segments.push({ text: m[9], smallCaps: true });
+    } else if (m[10] !== undefined) {
+      segments.push({ text: '[' });
+      segments.push({ text: m[10], sub: true });
+      segments.push({ text: ` ${m[11]} ]` });
+    } else if (m[13] !== undefined) {
+      segments.push({ text: formatFeatMacro(m[12], m[13], m[14]), smallCaps: true });
+    } else if (m[15] !== undefined) {
+      const mathM = m[15].match(/^([a-zA-Z]+)_\{?([^}]+)\}?$/);
+      if (mathM) {
+        segments.push({ text: mathM[1], italic: true });
+        segments.push({ text: mathM[2], sub: true });
+      } else {
+        segments.push({ text: m[15] });
+      }
+    }
+    last = tokenRegex.lastIndex;
+  }
+  if (last < s.length) {
+    segments.push({ text: s.slice(last) });
+  }
+  if (segments.length === 0) segments.push({ text: '' });
+
+  let charCount = 0;
+  for (const seg of segments) {
+    const scale = (seg.sub || seg.sup) ? 0.68 : seg.smallCaps ? 0.85 : 1;
+    charCount += seg.text.length * scale;
+  }
+
+  return {
+    isGapOnly: false,
+    segments,
+    strike,
+    bold,
+    italic,
+    smallCaps,
+    color,
+    approxWidth: Math.max(14, charCount * 8.1 + 8),
+  };
+}
+
+function renderFormattedToken(tok, cx, cy, defaultColor) {
+  const g = el('g');
+
+  if (tok.kind === 'lb-open') {
+    const subRich = formatInlineLatex(tok.text || 'XP');
+    const txt = el('text', {
+      x: cx,
+      y: cy,
+      class: 'svg-text-line',
+      fill: defaultColor,
+    });
+    txt.appendChild(el('tspan', { 'font-size': '16' }, ['[']));
+    for (const seg of subRich.segments) {
+      txt.appendChild(el('tspan', {
+        'font-size': '10.5',
+        'baseline-shift': '-4',
+        'text-decoration': seg.overbar ? 'overline' : undefined,
+      }, [seg.text]));
+    }
+    g.appendChild(txt);
+    return g;
+  }
+
+  if (tok.kind === 'lb-close') {
+    g.appendChild(el('text', {
+      x: cx,
+      y: cy,
+      class: 'svg-text-line',
+      fill: defaultColor,
+      'font-size': '16',
+    }, [']']));
+    return g;
+  }
+
+  const rich = formatInlineLatex(tok.text, tok);
+  const effColor = tok.color ? colorToCss(tok.color) : (tok.unpronounced ? '#94a3b8' : defaultColor);
+
+  if (rich.isGapOnly) {
+    g.appendChild(el('line', {
+      x1: cx - 11,
+      y1: cy + 5,
+      x2: cx + 11,
+      y2: cy + 5,
+      stroke: effColor,
+      'stroke-width': '1.4',
+    }));
+    return g;
+  }
+
+  const txt = el('text', {
+    x: cx,
+    y: cy,
+    class: 'svg-text-line',
+    fill: effColor,
+    'font-weight': rich.bold ? '700' : '400',
+    'font-style': rich.italic ? 'italic' : 'normal',
+    'font-variant': rich.smallCaps ? 'small-caps' : undefined,
+  });
+
+  for (const seg of rich.segments) {
+    txt.appendChild(el('tspan', {
+      'font-size': seg.sub || seg.sup ? '10.5' : seg.smallCaps ? '13' : '15.5',
+      'font-style': seg.italic ? 'italic' : undefined,
+      'font-variant': seg.smallCaps ? 'small-caps' : undefined,
+      'baseline-shift': seg.sub ? '-3.5' : seg.sup ? '5' : undefined,
+      'text-decoration': seg.overbar ? 'overline' : undefined,
+    }, [seg.text]));
+  }
+  g.appendChild(txt);
+
+  if (rich.strike) {
+    const halfW = Math.max(9, (rich.approxWidth - 8) / 2);
+    g.appendChild(el('line', {
+      x1: cx - halfW,
+      y1: cy,
+      x2: cx + halfW,
+      y2: cy,
+      stroke: effColor,
+      'stroke-width': '1.25',
+    }));
+  }
+  return g;
+}
+
+function measureTokenWidth(tok) {
+  if (tok.kind === 'lb-open') {
+    const subRich = formatInlineLatex(tok.text || 'XP');
+    return Math.max(18, 9 + subRich.approxWidth * 0.72);
+  }
+  if (tok.kind === 'lb-close') return 11;
+  if (!(tok.text || '').trim()) return 22;
+  return formatInlineLatex(tok.text, tok).approxWidth;
+}
+
+function getAnchorPoint(box, anchor = 'south', xShift = 0, yShift = 0) {
+  let x = box.cx;
+  let y = box.bottom;
+  switch (anchor) {
+    case 'north': x = box.cx; y = box.top; break;
+    case 'south': x = box.cx; y = box.bottom; break;
+    case 'west': x = box.left; y = box.cy; break;
+    case 'east': x = box.right; y = box.cy; break;
+    case 'north west': x = box.left; y = box.top; break;
+    case 'north east': x = box.right; y = box.top; break;
+    case 'south west': x = box.left; y = box.bottom; break;
+    case 'south east': x = box.right; y = box.bottom; break;
+    case 'center': x = box.cx; y = box.cy; break;
+  }
+  return { x: x + xShift * 15, y: y - yShift * 1.333 };
+}
+
+/**
+ * Renders the lined example + manual arrows + span annotations + callouts into SVG.
+ */
+export function renderExampleSvg(svg, state, ui) {
+  const lAnnotations = svg.querySelector('#layer-annotations');
+  const lContent = svg.querySelector('#layer-content');
+  const lConnectors = svg.querySelector('#layer-connectors');
+  const lCallouts = svg.querySelector('#layer-callouts');
+  const lOverlay = svg.querySelector('#layer-overlay');
+
+  [lAnnotations, lContent, lConnectors, lCallouts, lOverlay].forEach((l) => {
+    if (l) l.innerHTML = '';
+  });
+
+  const boxes = new Map();
+  const rowHeight = 25;
+  let cursorY = 0;
+
+  const lines = state.lines || [];
+  lines.forEach((line, lIdx) => {
+    const toks = line.tokens || [];
+    let xPos = 0;
+    const jText = (line.judgment && line.judgment.trim()) || (lIdx === 0 && state.judgment ? state.judgment.trim() : '');
+    if (jText) {
+      lContent.appendChild(el('text', {
+        x: -4,
+        y: cursorY + rowHeight / 2,
+        'font-family': 'var(--font-tree)',
+        'font-size': '15.5',
+        fill: '#0f172a',
+        'text-anchor': 'end',
+        'dominant-baseline': 'central',
+      }, [jText]));
+    }
+
+    let prevKind = null;
+    toks.forEach((tok) => {
+      const w = measureTokenWidth(tok);
+      const gap = prevKind === null
+        ? 0
+        : (prevKind === 'lb-open' || tok.kind === 'lb-close')
+          ? 2
+          : 8;
+      xPos += gap;
+      const left = xPos;
+      const right = xPos + w;
+      boxes.set(tok.id, {
+        left,
+        right,
+        top: cursorY,
+        bottom: cursorY + rowHeight,
+        cx: (left + right) / 2,
+        cy: cursorY + rowHeight / 2,
+        token: tok,
+      });
+      xPos = right;
+      prevKind = tok.kind || 'token';
+    });
+
+    const extraPx = line.spaceAfter ? parseLenPx(line.spaceAfter, 'em', 0) : 0;
+    cursorY += rowHeight + 12 + extraPx;
+  });
+
+  const entries = collectTokens(state);
+  const referencedIds = new Set();
+  (state.connectors || []).forEach((c) => { referencedIds.add(c.fromId); referencedIds.add(c.toId); });
+  (state.annotations || []).forEach((a) => { referencedIds.add(a.startId); referencedIds.add(a.endId); });
+  (state.callouts || []).forEach((cal) => { referencedIds.add(cal.targetId); });
+
+  const selectedSet = new Set(ui.selectedTokenIds || (ui.selectedTokenId ? [ui.selectedTokenId] : []));
+
+  for (const { token } of entries) {
+    const box = boxes.get(token.id);
+    if (!box) continue;
+    const isPrimarySel = ui.selectedTokenId === token.id;
+    const isMultiSel = selectedSet.has(token.id);
+    const isSource = ui.connectSourceId === token.id;
+    const isNode = Boolean(token.name || referencedIds.has(token.id));
+
+    const cls = [
+      'svg-token-group',
+      isPrimarySel ? 'selected' : isMultiSel ? 'multi-selected' : '',
+      isSource ? 'connect-source' : '',
+      isNode ? 'is-tkn' : '',
+    ].filter(Boolean).join(' ');
+
+    const g = el('g', { class: cls, 'data-token-id': token.id });
+    g.appendChild(el('rect', {
+      x: box.left - 2,
+      y: box.top - 1,
+      width: (box.right - box.left) + 4,
+      height: (box.bottom - box.top) + 2,
+      class: 'svg-token-bg',
+    }));
+
+    g.appendChild(renderFormattedToken(token, box.cx, box.cy, '#0f172a'));
+
+    if (ui.showNodeBadges && token.name) {
+      g.appendChild(el('text', {
+        x: box.cx,
+        y: box.top - 5,
+        'text-anchor': 'middle',
+        'font-family': 'var(--font-mono)',
+        'font-size': '9.5',
+        fill: '#7c3aed',
+      }, [token.name]));
+    }
+
+    lContent.appendChild(g);
+  }
+
+  // Span Annotations (with automatic overlap stacking so multiple underlines/braces never collide)
+  const tokOrder = new Map();
+  entries.forEach((e, idx) => tokOrder.set(e.token.id, idx));
+  const placedSpans = { below: [], above: [] };
+
+  (state.annotations || []).forEach((ann) => {
+    const b1 = boxes.get(ann.startId);
+    const b2 = boxes.get(ann.endId) || b1;
+    if (!b1 || !b2) return;
+    const xL = Math.min(b1.left, b2.left) - 2;
+    const xR = Math.max(b1.right, b2.right) + 2;
+    const topY = Math.min(b1.top, b2.top);
+    const botY = Math.max(b1.bottom, b2.bottom);
+    const isBelow = (ann.kind === 'focus' || ann.kind === 'underline') ? true : (ann.position || 'below') === 'below';
+    const color = colorToCss(ann.color) || '#1e293b';
+    const midX = (xL + xR) / 2;
+    const isSel = ui.selectedAnnotationId === ann.id;
+
+    let track = 0;
+    if (ann.kind !== 'box') {
+      const side = isBelow ? 'below' : 'above';
+      const lo = Math.min(tokOrder.get(ann.startId) ?? 0, tokOrder.get(ann.endId) ?? 0);
+      const hi = Math.max(tokOrder.get(ann.startId) ?? 0, tokOrder.get(ann.endId) ?? 0);
+      while (placedSpans[side].some((p) => p.track === track && !(hi < p.lo || lo > p.hi))) {
+        track += 1;
+      }
+      placedSpans[side].push({ lo, hi, track });
+    }
+    const extraPx = track * 10 + Number(ann.yOffset || 0) * 7.5;
+
+    const ag = el('g', { 'data-annotation-id': ann.id, style: 'cursor:pointer' });
+
+    if (ann.kind === 'focus') {
+      const yBase = botY + 2 + extraPx;
+      const segLen = 9;
+      const amp = 2.6;
+      let d = `M ${xL} ${yBase}`;
+      let x = xL;
+      let up = true;
+      while (x < xR) {
+        const nextX = Math.min(xR, x + segLen / 2);
+        const mid = (x + nextX) / 2;
+        const cy = yBase + (up ? -amp : amp);
+        d += ` Q ${mid} ${cy}, ${nextX} ${yBase}`;
+        x = nextX;
+        up = !up;
+      }
+      if (isSel) ag.appendChild(el('path', { d, fill: 'none', stroke: 'rgba(37,99,235,0.28)', 'stroke-width': '6' }));
+      ag.appendChild(el('path', { d, fill: 'none', stroke: color, 'stroke-width': '1.35', 'stroke-linecap': 'round' }));
+      ag.appendChild(el('rect', { x: xL, y: yBase - 6, width: Math.max(10, xR - xL), height: 12, fill: 'transparent' }));
+    } else if (ann.kind === 'underline') {
+      const yBase = botY + 2 + extraPx;
+      const d = `M ${xL} ${yBase} L ${xR} ${yBase}`;
+      if (isSel) ag.appendChild(el('path', { d, fill: 'none', stroke: 'rgba(37,99,235,0.28)', 'stroke-width': '6' }));
+      ag.appendChild(el('path', { d, fill: 'none', stroke: color, 'stroke-width': '1.45', 'stroke-linecap': 'round' }));
+      ag.appendChild(el('rect', { x: xL, y: yBase - 6, width: Math.max(10, xR - xL), height: 12, fill: 'transparent' }));
+    } else if (ann.kind === 'brace') {
+      const baseY = isBelow ? botY + 2 + extraPx : topY - 2 - extraPx;
+      const amp = 5.5;
+      const dir = isBelow ? 1 : -1;
+      const d = [
+        `M ${xL} ${baseY}`,
+        `Q ${xL} ${baseY + dir * amp}, ${Math.min(midX, xL + 8)} ${baseY + dir * amp}`,
+        `L ${Math.max(midX - 5, xL + 8)} ${baseY + dir * amp}`,
+        `Q ${midX} ${baseY + dir * amp}, ${midX} ${baseY + dir * amp * 1.8}`,
+        `Q ${midX} ${baseY + dir * amp}, ${Math.min(xR - 8, midX + 5)} ${baseY + dir * amp}`,
+        `L ${Math.max(midX, xR - 8)} ${baseY + dir * amp}`,
+        `Q ${xR} ${baseY + dir * amp}, ${xR} ${baseY}`,
+      ].join(' ');
+      if (isSel) ag.appendChild(el('path', { d, fill: 'none', stroke: 'rgba(37,99,235,0.28)', 'stroke-width': '6' }));
+      ag.appendChild(el('path', { d, fill: 'none', stroke: color, 'stroke-width': '1.4', 'stroke-linecap': 'round' }));
+    } else if (ann.kind === 'square') {
+      const baseY = isBelow ? botY + 2 + extraPx : topY - 2 - extraPx;
+      const dir = isBelow ? -1 : 1;
+      const d = `M ${xL} ${baseY + dir * 4} L ${xL} ${baseY} L ${xR} ${baseY} L ${xR} ${baseY + dir * 4}`;
+      if (isSel) ag.appendChild(el('path', { d, fill: 'none', stroke: 'rgba(37,99,235,0.28)', 'stroke-width': '6' }));
+      ag.appendChild(el('path', { d, fill: 'none', stroke: color, 'stroke-width': '1.4' }));
+    } else if (ann.kind === 'box') {
+      const bs = ann.boxStyle || 'dashed';
+      const dash = bs === 'solid' ? null : bs === 'dotted' ? '2 3' : '5 3';
+      if (isSel) {
+        ag.appendChild(el('rect', {
+          x: xL, y: topY - 2, width: xR - xL, height: botY - topY + 4, rx: 3,
+          fill: 'none', stroke: 'rgba(37,99,235,0.25)', 'stroke-width': '5',
+        }));
+      }
+      ag.appendChild(el('rect', {
+        x: xL, y: topY - 2, width: xR - xL, height: botY - topY + 4, rx: 3,
+        fill: 'none', stroke: color, 'stroke-width': '1.35', 'stroke-dasharray': dash,
+      }));
+    }
+
+    if (ann.label && ann.label.trim()) {
+      const ly = isBelow ? botY + 20 + extraPx : topY - 14 - extraPx;
+      ag.appendChild(el('text', {
+        x: midX,
+        y: ly,
+        'text-anchor': 'middle',
+        'font-family': 'var(--font-tree)',
+        'font-style': 'italic',
+        'font-size': '12.5',
+        fill: color,
+      }, [ann.label.trim()]));
+    }
+    lAnnotations.appendChild(ag);
+  });
+
+  // Connectors
+  const defs = svg.querySelector('defs');
+  Array.from(defs.querySelectorAll('.dyn-marker')).forEach((d) => d.remove());
+
+  function ensureMarker(kind, color, idSuffix) {
+    if (kind === 'none') return null;
+    const mid = `mk_${kind}_${idSuffix}`;
+    if (kind === 'arrow-end' || kind === 'arrow-start') {
+      const mk = el('marker', {
+        id: mid,
+        class: 'dyn-marker',
+        markerWidth: '8',
+        markerHeight: '8',
+        refX: '6.5',
+        refY: '4',
+        orient: kind === 'arrow-start' ? 'auto-start-reverse' : 'auto',
+      }, [
+        el('path', { d: 'M 1 1.2 L 7 4 L 1 6.8 L 2.5 4 Z', fill: color }),
+      ]);
+      defs.appendChild(mk);
+      return `url(#${mid})`;
+    }
+    if (kind === 'dot') {
+      const mk = el('marker', {
+        id: mid,
+        class: 'dyn-marker',
+        markerWidth: '7',
+        markerHeight: '7',
+        refX: '3.5',
+        refY: '3.5',
+      }, [
+        el('circle', { cx: '3.5', cy: '3.5', r: '2.4', fill: color }),
+      ]);
+      defs.appendChild(mk);
+      return `url(#${mid})`;
+    }
+    return null;
+  }
+
+  (state.connectors || []).forEach((c, idx) => {
+    const fb = boxes.get(c.fromId);
+    const tb = boxes.get(c.toId);
+    if (!fb || !tb) return;
+
+    const p1 = getAnchorPoint(fb, c.fromAnchor || 'south', c.fromXShift || 0, c.fromYShift || 0);
+    const p2 = getAnchorPoint(tb, c.toAnchor || 'south', c.toXShift || 0, c.toYShift || 0);
+
+    const color = colorToCss(c.color) || '#0f172a';
+    let sw = '1.45';
+    if (c.thickness === 'thin') sw = '1';
+    else if (c.thickness === 'thick') sw = '2.2';
+    else if (c.thickness === 'very thick') sw = '2.8';
+
+    let dash = null;
+    if (c.linePattern === 'dashed') dash = '6 4';
+    else if (c.linePattern === 'densely dashed') dash = '4 2.5';
+    else if (c.linePattern === 'dotted') dash = '2 3.2';
+
+    let d = '';
+    let labelPt = { x: (p1.x + p2.x) / 2, y: (p1.y + p2.y) / 2 };
+    const routing = c.routing === 'curved' ? 'curved' : 'right-angle';
+
+    if (routing === 'right-angle') {
+      const dropVal = c.useArrowHeight ? 2.5 : (c.dropDepth ?? 2.5);
+      const dropPx = parseLenPx(dropVal, c.dropUnit || 'ex', 18.75);
+      const raMode = c.raMode === 'u-above' || c.direction === 'above' ? 'u-above' : 'u-below';
+
+      const midY = raMode === 'u-above' ? p1.y - dropPx : p1.y + dropPx;
+      const pts = [p1, { x: p1.x, y: midY }, { x: p2.x, y: midY }, p2];
+      labelPt = { x: (p1.x + p2.x) / 2, y: midY };
+
+      if (c.roundedCorners !== false) {
+        const segs = [`M ${pts[0].x} ${pts[0].y}`];
+        for (let i = 1; i < pts.length - 1; i++) {
+          const prev = pts[i - 1];
+          const curr = pts[i];
+          const next = pts[i + 1];
+          const len1 = Math.hypot(curr.x - prev.x, curr.y - prev.y);
+          const len2 = Math.hypot(next.x - curr.x, next.y - curr.y);
+          const r = Math.min(3.5, len1 * 0.4, len2 * 0.4);
+          if (r > 0.5 && len1 > 0 && len2 > 0) {
+            const pA = { x: curr.x - ((curr.x - prev.x) / len1) * r, y: curr.y - ((curr.y - prev.y) / len1) * r };
+            const pB = { x: curr.x + ((next.x - curr.x) / len2) * r, y: curr.y + ((next.y - curr.y) / len2) * r };
+            segs.push(`L ${pA.x} ${pA.y} Q ${curr.x} ${curr.y}, ${pB.x} ${pB.y}`);
+          } else {
+            segs.push(`L ${curr.x} ${curr.y}`);
+          }
+        }
+        segs.push(`L ${pts[pts.length - 1].x} ${pts[pts.length - 1].y}`);
+        d = segs.join(' ');
+      } else {
+        d = pts.map((pt, i) => `${i === 0 ? 'M' : 'L'} ${pt.x} ${pt.y}`).join(' ');
+      }
+    } else {
+      const dist = Math.hypot(p2.x - p1.x, p2.y - p1.y) || 40;
+      const loose = (c.looseness != null ? c.looseness : 1.0) * dist * 0.3915;
+      const radOut = ((c.outAngle ?? -90) * Math.PI) / 180;
+      const radIn = ((c.inAngle ?? -90) * Math.PI) / 180;
+      const c1x = p1.x + Math.cos(radOut) * loose;
+      const c1y = p1.y - Math.sin(radOut) * loose;
+      const c2x = p2.x + Math.cos(radIn) * loose;
+      const c2y = p2.y - Math.sin(radIn) * loose;
+      d = `M ${p1.x} ${p1.y} C ${c1x} ${c1y}, ${c2x} ${c2y}, ${p2.x} ${p2.y}`;
+      labelPt = {
+        x: 0.125 * p1.x + 0.375 * c1x + 0.375 * c2x + 0.125 * p2.x,
+        y: 0.125 * p1.y + 0.375 * c1y + 0.375 * c2y + 0.125 * p2.y,
+      };
+    }
+
+    let mStart = null;
+    let mEnd = null;
+    if (c.arrowHead === '->') mEnd = ensureMarker('arrow-end', color, idx);
+    else if (c.arrowHead === '<-') mStart = ensureMarker('arrow-start', color, idx);
+    else if (c.arrowHead === '<->') {
+      mStart = ensureMarker('arrow-start', color, idx);
+      mEnd = ensureMarker('arrow-end', color, idx);
+    } else if (c.arrowHead === 'o->') {
+      mStart = ensureMarker('dot', color, idx);
+      mEnd = ensureMarker('arrow-end', color, idx);
+    } else if (c.arrowHead === 'o-o') {
+      mStart = ensureMarker('dot', color, idx);
+      mEnd = ensureMarker('dot', color, idx);
+    }
+
+    const cg = el('g', { 'data-connector-id': c.id });
+    if (ui.selectedConnectorId === c.id) {
+      cg.appendChild(el('path', { d, class: 'svg-connector-sel' }));
+    }
+    cg.appendChild(el('path', {
+      d,
+      fill: 'none',
+      stroke: color,
+      'stroke-width': sw,
+      'stroke-dasharray': dash,
+      'marker-start': mStart,
+      'marker-end': mEnd,
+    }));
+    cg.appendChild(el('path', { d, class: 'svg-connector-hit' }));
+
+    if (c.blocked) {
+      cg.appendChild(el('circle', {
+        cx: labelPt.x,
+        cy: labelPt.y,
+        r: '6.5',
+        fill: '#fcfdff',
+      }));
+      cg.appendChild(el('path', {
+        d: `M ${labelPt.x - 4} ${labelPt.y - 4} L ${labelPt.x + 4} ${labelPt.y + 4} M ${labelPt.x + 4} ${labelPt.y - 4} L ${labelPt.x - 4} ${labelPt.y + 4}`,
+        fill: 'none',
+        stroke: color,
+        'stroke-width': '1.9',
+        'stroke-linecap': 'round',
+      }));
+    }
+
+    if (c.label && c.label.trim()) {
+      let lx = labelPt.x;
+      let ly = labelPt.y;
+      let anchor = 'middle';
+      const extra = c.blocked ? 5 : 0;
+      if (c.labelPos === 'below') ly += 13 + extra;
+      else if (c.labelPos === 'above') ly -= 6 + extra;
+      else if (c.labelPos === 'left') { lx -= 8 + extra; anchor = 'end'; }
+      else if (c.labelPos === 'right') { lx += 8 + extra; anchor = 'start'; }
+
+      cg.appendChild(el('text', {
+        x: lx,
+        y: ly,
+        'text-anchor': anchor,
+        'font-family': 'var(--font-tree)',
+        'font-style': c.labelItalic !== false ? 'italic' : 'normal',
+        'font-size': '13',
+        fill: color,
+      }, [c.label.trim()]));
+    }
+
+    lConnectors.appendChild(cg);
+  });
+
+  // Callouts
+  (state.callouts || []).forEach((cal, idx) => {
+    const tb = boxes.get(cal.targetId);
+    if (!tb) return;
+    const ox = (cal.offsetX || 0) * 15;
+    const oy = -(cal.offsetY || 0) * 15;
+    let cx = tb.cx + ox;
+    let cy = tb.cy + oy;
+    let textAnchor = 'middle';
+    if (cal.relPos === 'left') { cx = tb.left - Math.abs(ox) - 18; textAnchor = 'end'; }
+    else if (cal.relPos === 'right') { cx = tb.right + Math.abs(ox) + 18; textAnchor = 'start'; }
+    else if (cal.relPos === 'above') { cy = tb.top - Math.abs(oy) - 12; }
+    else if (cal.relPos === 'below') { cy = tb.bottom + Math.abs(oy) + 12; }
+
+    const color = colorToCss(cal.color) || '#0f172a';
+    const rich = formatInlineLatex(cal.text || 'note');
+    const cg = el('g', { 'data-callout-id': cal.id, style: 'cursor:pointer' });
+
+    const txt = el('text', {
+      x: cx,
+      y: cy,
+      class: 'svg-text-line',
+      'text-anchor': textAnchor,
+      fill: color,
+      'font-style': rich.italic ? 'italic' : 'normal',
+      'font-weight': rich.bold ? '700' : '400',
+    });
+    for (const seg of rich.segments) {
+      txt.appendChild(el('tspan', { 'font-size': '13.5' }, [seg.text]));
+    }
+    cg.appendChild(txt);
+
+    if (cal.hasArrow !== false) {
+      const startPt = {
+        x: cal.relPos === 'left' ? cx + 6 : cal.relPos === 'right' ? cx - 6 : cx,
+        y: cal.relPos === 'above' ? cy + 8 : cal.relPos === 'below' ? cy - 8 : cy,
+      };
+      const endPt = getAnchorPoint(tb, cal.targetAnchor || 'south', cal.targetXShift || 0, cal.targetYShift || 0);
+      const mk = ensureMarker('arrow-end', color, `cal_${idx}`);
+      let pathD = `M ${startPt.x} ${startPt.y} L ${endPt.x} ${endPt.y}`;
+      if (cal.routing === 'curved') {
+        const dist = Math.hypot(endPt.x - startPt.x, endPt.y - startPt.y) * 0.45;
+        const r1 = ((cal.outAngle ?? 90) * Math.PI) / 180;
+        const r2 = ((cal.inAngle ?? -90) * Math.PI) / 180;
+        const c1x = startPt.x + Math.cos(r1) * dist;
+        const c1y = startPt.y - Math.sin(r1) * dist;
+        const c2x = endPt.x + Math.cos(r2) * dist;
+        const c2y = endPt.y - Math.sin(r2) * dist;
+        pathD = `M ${startPt.x} ${startPt.y} C ${c1x} ${c1y}, ${c2x} ${c2y}, ${endPt.x} ${endPt.y}`;
+      }
+      cg.appendChild(el('path', {
+        d: pathD,
+        fill: 'none',
+        stroke: color,
+        'stroke-width': '1.45',
+        'marker-end': mk,
+      }));
+    }
+    lCallouts.appendChild(cg);
+  });
+
+  if (ui.mode === 'connect' && ui.connectSourceId && ui.mouseWorldPt) {
+    const sb = boxes.get(ui.connectSourceId);
+    if (sb) {
+      lOverlay.appendChild(el('line', {
+        x1: sb.cx,
+        y1: sb.bottom,
+        x2: ui.mouseWorldPt.x,
+        y2: ui.mouseWorldPt.y,
+        stroke: '#7c3aed',
+        'stroke-width': '2',
+        'stroke-dasharray': '5 4',
+      }));
+    }
+  }
+
+  let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+  for (const b of boxes.values()) {
+    minX = Math.min(minX, b.left - 35);
+    maxX = Math.max(maxX, b.right + 35);
+    minY = Math.min(minY, b.top - 55);
+    maxY = Math.max(maxY, b.bottom + 65);
+  }
+  if (!Number.isFinite(minX)) {
+    minX = -50; maxX = 250; minY = -40; maxY = 100;
+  }
+  maxY = Math.max(maxY, cursorY + 45);
+
+  return {
+    boxes,
+    bounds: { minX, minY, maxX, maxY, width: maxX - minX, height: maxY - minY },
+  };
+}

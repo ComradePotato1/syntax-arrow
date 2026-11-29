@@ -1,0 +1,851 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SyntaxArrow — Lined Example Arrow Builder</title>
+  <link rel="stylesheet" href="styles.css?v=20261129b" />
+</head>
+<body>
+  <div id="app" class="app-shell">
+    <!-- TOP BAR -->
+    <header class="topbar">
+      <div class="topbar-left">
+        <div class="brand">
+          <span class="brand-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M4 7h4M10 7h4M16 7h4"/>
+              <path d="M18 10v6H6v-3.5"/>
+              <path d="M3.5 14.5 6 11.5l2.5 3"/>
+            </svg>
+          </span>
+          <div>
+            <div class="brand-title">SyntaxArrow</div>
+          </div>
+        </div>
+
+        <div class="divider-v"></div>
+
+        <label class="preset-select-wrap" title="Load a template or an example from instructions.tex">
+          <span class="sr-only">Preset Template</span>
+          <select id="preset-select" class="select-compact">
+            <option value="" disabled selected>Load Example / Template…</option>
+            <option value="blank_lined">Blank Lined Example</option>
+            <option value="ex7">Ex (7) Arrow Below (Manual \draw [mvt])</option>
+            <option value="ex8">Ex (8) Arrow Above (Manual \draw [mvt])</option>
+            <option value="ex9">Ex (9) Arrow with Label (foo)</option>
+            <option value="ex10">Ex (10) Manual Binding Line (o—o)</option>
+            <option value="agree_stacked">Lined: \lb{CP}{...} Stacked Arrows + Agree</option>
+          </select>
+        </label>
+      </div>
+
+      <div class="topbar-center">
+        <div class="mode-switch" role="group" aria-label="Editor interaction mode">
+          <button id="mode-select-btn" class="mode-btn active" data-mode="select" title="Select and edit tokens (Esc)">
+            <svg viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 3l12 6.5-5.5 1.8L8.7 17 4 3z"/></svg>
+            Select / Edit
+          </button>
+          <button id="mode-connect-btn" class="mode-btn" data-mode="connect" title="Click source token, then target token to draw an arrow or line (C)">
+            <svg viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M16 12v4.5H4V11"/><path d="M1.5 13.5 4 10.5l2.5 3"/></svg>
+            Draw Arrow / Line
+          </button>
+        </div>
+
+        <div class="divider-v"></div>
+
+        <div class="history-btns">
+          <button id="undo-btn" class="icon-btn" title="Undo (Ctrl+Z)" disabled>↶ Undo</button>
+          <button id="redo-btn" class="icon-btn" title="Redo (Ctrl+Y)" disabled>↷ Redo</button>
+        </div>
+      </div>
+
+      <div class="topbar-right">
+        <button id="import-forest-btn" class="btn btn-ghost" title="Paste \begin{forest}...\end{forest} and flatten into \lb{ParentP}{...}">Flatten Forest</button>
+        <button id="export-svg-btn" class="btn btn-ghost" title="Download vector SVG">Export SVG</button>
+        <button id="compile-pdf-btn" class="btn btn-accent-outline hidden" title="Compile snippet with pdflatex to verify exact LaTeX rendering">
+          LaTeX Render
+        </button>
+        <button id="copy-latex-top-btn" class="btn btn-primary" title="Copy LaTeX code (contents inside \ex ... \xe)">
+          Copy Example Code
+        </button>
+        <button id="help-btn" class="icon-btn" title="Keyboard shortcuts &amp; guide">?</button>
+      </div>
+    </header>
+
+    <!-- MAIN WORKSPACE -->
+    <div class="workspace">
+      <!-- LEFT PALETTE -->
+      <aside class="left-panel">
+        <section class="palette-section">
+          <div class="section-header">Token Actions</div>
+          <div class="action-grid">
+            <button id="act-add-left" class="pal-btn" title="Insert token to the left">← + Left</button>
+            <button id="act-add-right" class="pal-btn pal-btn-primary" title="Insert token to the right (Enter)">+ Right →</button>
+            <button id="act-move-left" class="pal-btn" title="Move selected token left">⇠ Move Left</button>
+            <button id="act-move-right" class="pal-btn" title="Move selected token right">Move Right ⇢</button>
+            <button id="act-dup-tok" class="pal-btn" title="Duplicate selected token">Duplicate</button>
+            <button id="act-del-tok" class="pal-btn pal-btn-danger" title="Delete selected token (Del)">Delete</button>
+          </div>
+          <div class="action-subrow">
+            <button id="act-add-line" class="btn-link" title="Add a new line below">+ New Line</button>
+            <button id="act-auto-stack" class="btn-link" title="Automatically stagger overlapping arrow heights">Auto-Stack Arrows</button>
+          </div>
+          <div class="action-subrow">
+            <button id="act-wrap-lb" class="btn-link" title="Group selected token(s) into \lb{XP}{…} (Shift+Click to select multiple)">Group in \lb{XP}{…}</button>
+          </div>
+          <div class="hint-text">Tip: <strong>Shift+Click</strong> or <strong>Ctrl/Cmd+Click</strong> multiple tokens to group into <code>\lb{XP}{…}</code>. Click background or press <strong>Esc</strong> to deselect.</div>
+        </section>
+
+        <section class="palette-section">
+          <div class="section-header">
+            <span>Symbols &amp; Macros</span>
+            <select id="sym-insert-mode" class="mini-select" title="Choose whether clicking a chip inserts a new token or sets current token text">
+              <option value="token">+ as Token</option>
+              <option value="replace">Set Text</option>
+            </select>
+          </div>
+          <div id="symbol-chips" class="chip-grid"></div>
+        </section>
+
+        <section class="palette-section">
+          <div class="section-header">Quick Features</div>
+          <div class="hint-text">Click to insert/append feature macro</div>
+          <div id="feature-chips" class="chip-grid"></div>
+        </section>
+      </aside>
+
+      <!-- CENTER CANVAS + CODE DRAWER -->
+      <main class="center-area">
+        <div id="canvas-wrap" class="canvas-wrap">
+          <div id="connect-banner" class="connect-banner hidden">
+            <span id="connect-banner-text">Click the <strong>source token</strong> where the arrow starts…</span>
+            <button id="connect-cancel-btn" class="btn-mini">Cancel (Esc)</button>
+          </div>
+
+          <div class="canvas-controls">
+            <button id="zoom-out-btn" class="ctrl-btn" title="Zoom out">−</button>
+            <span id="zoom-label" class="zoom-label">100%</span>
+            <button id="zoom-in-btn" class="ctrl-btn" title="Zoom in">+</button>
+            <button id="zoom-fit-btn" class="ctrl-btn" title="Fit example to view">Fit</button>
+            <div class="ctrl-sep"></div>
+            <button id="toggle-badges-btn" class="ctrl-btn active" title="Show TikZ node names (a, b, ...) above tokens">IDs</button>
+            <button id="toggle-grid-btn" class="ctrl-btn active" title="Toggle drafting grid">Grid</button>
+          </div>
+
+          <svg id="example-svg" class="tree-svg" tabindex="0">
+            <defs>
+              <pattern id="draft-grid" width="24" height="24" patternUnits="userSpaceOnUse">
+                <path d="M 24 0 L 0 0 0 24" fill="none" stroke="rgba(148,163,184,0.16)" stroke-width="1"/>
+              </pattern>
+            </defs>
+            <rect id="svg-bg" width="100%" height="100%" fill="url(#draft-grid)" />
+            <g id="viewport-group">
+              <g id="layer-annotations"></g>
+              <g id="layer-content"></g>
+              <g id="layer-connectors"></g>
+              <g id="layer-callouts"></g>
+              <g id="layer-overlay"></g>
+            </g>
+          </svg>
+
+          <!-- Contextual Floating Quick-Bar -->
+          <div id="token-float-bar" class="node-float-bar">
+            <button data-q="add-right" title="Insert token to the right (Enter)">+ Right</button>
+            <button data-q="arrow" title="Draw arrow from this token">↗ Arrow</button>
+            <button data-q="wrap-lb" title="Group selected token(s) in \lb{XP}{...}">[XP]</button>
+            <button data-q="brace" title="Add under-brace">{ } Brace</button>
+            <button data-q="focus" title="Add squiggly focus underline">〰 Focus</button>
+            <button data-q="underline" title="Add flat underline">⎯ Line</button>
+            <button data-q="strike" title="Toggle strikethrough (\st)">S̶</button>
+            <button data-q="gray" title="Toggle unpronounced gray">∅ Gray</button>
+            <button data-q="delete" class="danger" title="Delete">✕</button>
+            <span class="float-sep"></span>
+            <button data-q="deselect" title="Deselect (Esc)">Done</button>
+          </div>
+
+          <!-- Inline Edit Popover -->
+          <div id="inline-edit-pop" class="inline-edit-pop hidden">
+            <input id="inline-edit-input" type="text" placeholder="Text or LaTeX (e.g. \gap, Y)" />
+            <button id="inline-edit-ok" class="btn-mini btn-mini-primary">OK</button>
+          </div>
+        </div>
+
+        <!-- BOTTOM LATEX DRAWER -->
+        <section id="latex-drawer" class="latex-drawer">
+          <div class="drawer-header">
+            <div class="drawer-title-group">
+              <span class="drawer-title">Generated LaTeX Output</span>
+              <span class="badge-scope">inside \ex … \xe only</span>
+              <span id="above-skip-tip" class="badge-tip hidden" title="Place \vspace{\AboveArrowSkip} right before \ex in your .tex file">Tip: add \vspace{\AboveArrowSkip} before \ex</span>
+              <span id="copy-toast" class="copy-toast hidden">Copied to clipboard!</span>
+            </div>
+            <div class="drawer-actions">
+              <button id="drawer-import-btn" class="btn-mini">Flatten Forest</button>
+              <button id="drawer-download-btn" class="btn-mini">Download .tex</button>
+              <button id="drawer-copy-btn" class="btn-mini btn-mini-primary">Copy Code</button>
+              <button id="drawer-toggle-btn" class="btn-mini" title="Collapse or expand code drawer">▾</button>
+            </div>
+          </div>
+          <pre id="latex-output" class="latex-output" aria-label="Generated LaTeX example code"></pre>
+        </section>
+      </main>
+
+      <!-- RIGHT INSPECTOR -->
+      <aside class="right-panel">
+        <div class="tabs" role="tablist">
+          <button class="tab-btn active" data-tab="token" role="tab">Token</button>
+          <button class="tab-btn" data-tab="connectors" role="tab">
+            Arrows <span id="conn-count-badge" class="tab-badge">0</span>
+          </button>
+          <button class="tab-btn" data-tab="spans" role="tab">Spans &amp; Notes</button>
+          <button class="tab-btn" data-tab="example" role="tab">Example</button>
+        </div>
+
+        <!-- TAB: TOKEN -->
+        <div id="tab-token" class="tab-pane active">
+          <div id="no-token-msg" class="empty-msg hidden">Click any word, gap, or bracket on the canvas to edit it. (Click empty space or press Esc to deselect.)</div>
+          <div id="token-inspector-body">
+            <div class="inspector-block">
+              <div class="block-header">
+                <span id="tok-header-title">Selected Token</span>
+                <span id="multi-sel-badge" class="tab-badge hidden">1 selected</span>
+              </div>
+              <div class="field-row two-col">
+                <label class="field">
+                  <span id="tok-text-label">Text / LaTeX</span>
+                  <input id="tok-text-input" type="text" placeholder="word or \gap" />
+                </label>
+                <label class="field" id="tok-name-wrap">
+                  <span>TikZ Node Name (<code>\tkn</code>)</span>
+                  <input id="tok-name-input" type="text" placeholder="auto when linked" />
+                </label>
+              </div>
+
+              <div id="tok-style-controls">
+                <div class="fmt-bar">
+                  <button id="tok-bold-btn" class="fmt-btn" title="Bold (\primary{...})">B</button>
+                  <button id="tok-italic-btn" class="fmt-btn" title="Italic (\secondary{...})">I</button>
+                  <button id="tok-sc-btn" class="fmt-btn sc" title="Small Caps (\textsc{...})">Sc</button>
+                  <button id="tok-strike-btn" class="fmt-btn strike" title="Strikethrough (\st{...})">S</button>
+                  <button id="tok-gray-btn" class="fmt-btn" title="Unpronounced (gray)">∅ Gray</button>
+                </div>
+
+                <div class="field-row two-col">
+                  <label class="field">
+                    <span>Subscript Index (<code>\ind</code>)</span>
+                    <input id="tok-index-input" type="text" placeholder="e.g. 1, i" />
+                  </label>
+                  <div class="field">
+                    <span>Color</span>
+                    <div class="color-combo">
+                      <select id="tok-color-select"></select>
+                      <input id="tok-color-custom" type="color" value="#0f172a" />
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Line Options -->
+            <div id="line-opts-block" class="inspector-block">
+              <div class="block-header">
+                <span>Current Line Options</span>
+                <button id="del-line-btn" class="btn-mini btn-mini-danger">Remove Line</button>
+              </div>
+              <div class="field-row two-col">
+                <label class="field">
+                  <span>Judgment (<code>\ljudge</code>)</span>
+                  <select id="line-judge-select">
+                    <option value="">None</option>
+                    <option value="*">* (Ungrammatical)</option>
+                    <option value="?">? (Marginal)</option>
+                    <option value="??">?? (Very marginal)</option>
+                    <option value="*?">*?</option>
+                    <option value="#"># (Semantically odd)</option>
+                  </select>
+                </label>
+                <label class="field">
+                  <span>Space After Line (multi-line)</span>
+                  <input id="line-space-input" type="text" placeholder="e.g. 1.5em" />
+                </label>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- TAB: ARROWS / CONNECTORS -->
+        <div id="tab-connectors" class="tab-pane">
+          <div class="inspector-block">
+            <div class="block-header">
+              <span>Arrows &amp; Lines (Manual <code>\draw</code>)</span>
+              <div class="block-header-btns">
+                <button id="conn-draw-mode-btn" class="btn-mini btn-mini-primary">+ Draw</button>
+                <button id="conn-add-manual-btn" class="btn-mini">+ Add</button>
+              </div>
+            </div>
+            <div id="connectors-list" class="item-list"></div>
+          </div>
+
+          <div id="conn-editor" class="inspector-block hidden">
+            <div class="block-header">
+              <span>Edit Selected Arrow</span>
+              <button id="conn-delete-btn" class="btn-mini btn-mini-danger">Delete</button>
+            </div>
+
+            <div class="field-row conn-endpoints">
+              <label class="field">
+                <span>From Token</span>
+                <select id="conn-from-select"></select>
+              </label>
+              <button id="conn-swap-btn" class="btn-mini swap-btn" title="Swap direction">⇄</button>
+              <label class="field">
+                <span>To Token</span>
+                <select id="conn-to-select"></select>
+              </label>
+            </div>
+
+            <div class="field">
+              <span>Style Preset</span>
+              <div class="preset-pills" id="conn-style-pills">
+                <button data-cpreset="mvt" class="pill-btn">Movement →</button>
+                <button data-cpreset="mvt-dashed" class="pill-btn">Dashed Mvt ⇢</button>
+                <button data-cpreset="binding" class="pill-btn">Binding ○—○</button>
+                <button data-cpreset="agree" class="pill-btn">Agree ○···○</button>
+                <button data-cpreset="dot-arrow" class="pill-btn">Dot → Arrow ●→</button>
+                <button data-cpreset="dotted" class="pill-btn">Dotted →</button>
+              </div>
+            </div>
+
+            <div class="field">
+              <span>Line Shape / Geometry</span>
+              <div class="seg-2" id="conn-routing-seg">
+                <button data-routing="right-angle" class="seg-btn active">Right Angles</button>
+                <button data-routing="curved" class="seg-btn">Curved</button>
+              </div>
+            </div>
+
+            <!-- Right-angle controls (Below & Above only) -->
+            <div id="conn-right-angle-opts" class="sub-box">
+              <div class="field">
+                <span>Direction</span>
+                <div class="seg-2" id="conn-ra-modes">
+                  <button data-ramode="u-below" class="seg-btn active">└─┘ Below</button>
+                  <button data-ramode="u-above" class="seg-btn">┌─┐ Above</button>
+                </div>
+              </div>
+              <div id="conn-drop-wrap" class="field">
+                <label class="checkbox-row">
+                  <input id="conn-use-ah-chk" type="checkbox" />
+                  <span>Use default <code>\ArrowHeight</code> (2.5ex)</span>
+                </label>
+                <div id="conn-custom-drop-row" class="field">
+                  <span>Custom Drop / Height (<span id="conn-drop-val">2.5</span><span id="conn-drop-unit-lbl">ex</span>)</span>
+                  <div class="color-combo">
+                    <input id="conn-drop-range" type="range" min="0.5" max="12" step="0.25" value="2.5" />
+                    <input id="conn-drop-num" type="number" step="0.25" value="2.5" style="width:60px" />
+                    <select id="conn-drop-unit" style="width:52px">
+                      <option value="ex">ex</option>
+                      <option value="em">em</option>
+                    </select>
+                  </div>
+                </div>
+              </div>
+              <label class="checkbox-row">
+                <input id="conn-rounded-chk" type="checkbox" checked />
+                <span>Slightly rounded corners (<code>rounded corners=1pt</code>)</span>
+              </label>
+            </div>
+
+            <!-- Curved controls -->
+            <div id="conn-curved-opts" class="sub-box hidden">
+              <div class="field">
+                <span>Quick Arcs</span>
+                <div class="preset-pills" id="conn-curve-presets">
+                  <button data-carc="below" class="pill-btn">Arc Below</button>
+                  <button data-carc="above" class="pill-btn">Arc Above</button>
+                  <button data-carc="scurve" class="pill-btn">S-Curve</button>
+                  <button data-carc="left" class="pill-btn">Arc Left</button>
+                  <button data-carc="right" class="pill-btn">Arc Right</button>
+                </div>
+              </div>
+              <div class="field-row two-col">
+                <label class="field">
+                  <span>Out Angle (<span id="conn-out-val">-90</span>°)</span>
+                  <input id="conn-out-range" type="range" min="-180" max="180" step="5" value="-90" />
+                </label>
+                <label class="field">
+                  <span>In Angle (<span id="conn-in-val">-90</span>°)</span>
+                  <input id="conn-in-range" type="range" min="-180" max="180" step="5" value="-90" />
+                </label>
+              </div>
+              <label class="field">
+                <span>Looseness (<span id="conn-loose-val">1.0</span>)</span>
+                <input id="conn-loose-range" type="range" min="0.3" max="2.5" step="0.1" value="1.0" />
+              </label>
+            </div>
+
+            <div class="field-row three-col">
+              <label class="field">
+                <span>Arrowhead</span>
+                <select id="conn-arrowhead">
+                  <option value="->">Target (→)</option>
+                  <option value="<-">Source (←)</option>
+                  <option value="<->">Both (↔)</option>
+                  <option value="o->">Dot → Arrow</option>
+                  <option value="o-o">Dots (○—○)</option>
+                  <option value="none">None (—)</option>
+                </select>
+              </label>
+              <label class="field">
+                <span>Line Style</span>
+                <select id="conn-pattern">
+                  <option value="solid">Solid</option>
+                  <option value="dashed">Dashed</option>
+                  <option value="densely dashed">Densely Dashed</option>
+                  <option value="dotted">Dotted</option>
+                </select>
+              </label>
+              <label class="field">
+                <span>Thickness</span>
+                <select id="conn-thickness">
+                  <option value="thin">Thin</option>
+                  <option value="semithick">Semithick</option>
+                  <option value="thick">Thick</option>
+                  <option value="very thick">Very Thick</option>
+                </select>
+              </label>
+            </div>
+
+            <div class="field-row three-col">
+              <label class="field">
+                <span>From Anchor</span>
+                <select id="conn-from-anchor">
+                  <option value="south">south</option>
+                  <option value="north">north</option>
+                  <option value="west">west</option>
+                  <option value="east">east</option>
+                  <option value="south west">south west</option>
+                  <option value="south east">south east</option>
+                  <option value="north west">north west</option>
+                  <option value="north east">north east</option>
+                </select>
+              </label>
+              <label class="field">
+                <span>To Anchor</span>
+                <select id="conn-to-anchor">
+                  <option value="south">south</option>
+                  <option value="north">north</option>
+                  <option value="west">west</option>
+                  <option value="east">east</option>
+                  <option value="south west">south west</option>
+                  <option value="south east">south east</option>
+                  <option value="north west">north west</option>
+                  <option value="north east">north east</option>
+                </select>
+              </label>
+              <div class="field">
+                <span>Color</span>
+                <div class="color-combo">
+                  <select id="conn-color-select"></select>
+                  <input id="conn-color-custom" type="color" value="#0f172a" />
+                </div>
+              </div>
+            </div>
+
+            <div class="field-row two-col">
+              <label class="field" title="Horizontal fine-tune shift for start of arrow (negative = left, positive = right)">
+                <span>From X-Shift (em)</span>
+                <input id="conn-from-xshift" type="number" step="0.1" value="0" />
+              </label>
+              <label class="field" title="Horizontal fine-tune shift for end of arrow (negative = left, positive = right)">
+                <span>To X-Shift (em)</span>
+                <input id="conn-to-xshift" type="number" step="0.1" value="0" />
+              </label>
+            </div>
+
+            <div class="field-row two-col">
+              <label class="field">
+                <span>From Y-Shift (pt)</span>
+                <input id="conn-from-yshift" type="number" step="1" value="0" />
+              </label>
+              <label class="field">
+                <span>To Y-Shift (pt)</span>
+                <input id="conn-to-yshift" type="number" step="1" value="0" />
+              </label>
+            </div>
+
+            <div class="sub-box">
+              <div class="field-row two-col">
+                <label class="field">
+                  <span>Arrow Label</span>
+                  <input id="conn-label-input" type="text" placeholder="e.g. foo, V-to-T" />
+                </label>
+                <label class="field">
+                  <span>Label Position</span>
+                  <select id="conn-label-pos">
+                    <option value="above">Above bar</option>
+                    <option value="below">Below bar</option>
+                    <option value="left">Left</option>
+                    <option value="right">Right</option>
+                  </select>
+                </label>
+              </div>
+              <label class="checkbox-row">
+                <input id="conn-label-italic" type="checkbox" checked />
+                <span>Italic label (<code>\itshape</code>)</span>
+              </label>
+              <label class="checkbox-row">
+                <input id="conn-blocked-chk" type="checkbox" />
+                <span>Blocked operation cross (<code>\nej</code> ✗)</span>
+              </label>
+            </div>
+          </div>
+        </div>
+
+        <!-- TAB: SPANS & CALLOUTS -->
+        <div id="tab-spans" class="tab-pane">
+          <div class="inspector-block">
+            <div class="block-header">
+              <span>Span Annotations (Braces, Focus, Boxes)</span>
+              <button id="ann-add-btn" class="btn-mini btn-mini-primary">+ Add on Selected</button>
+            </div>
+            <div id="annotations-list" class="item-list"></div>
+
+            <div id="ann-editor" class="sub-box hidden">
+              <div class="block-header">
+                <span>Edit Span Annotation</span>
+                <button id="ann-delete-btn" class="btn-mini btn-mini-danger">Delete</button>
+              </div>
+              <div class="field-row two-col">
+                <label class="field">
+                  <span>Start Token</span>
+                  <select id="ann-start-select"></select>
+                </label>
+                <label class="field">
+                  <span>End Token</span>
+                  <select id="ann-end-select"></select>
+                </label>
+              </div>
+              <div class="field-row two-col">
+                <label class="field">
+                  <span>Style</span>
+                  <select id="ann-kind">
+                    <option value="brace">Curly Brace ({ })</option>
+                    <option value="focus">Focus Squiggle (〰)</option>
+                    <option value="underline">Flat Line (⎯)</option>
+                    <option value="square">Square Bracket ([ ])</option>
+                    <option value="box">Highlight Box (▢)</option>
+                  </select>
+                </label>
+                <label class="field" id="ann-pos-wrap">
+                  <span>Side</span>
+                  <select id="ann-pos">
+                    <option value="below">Below</option>
+                    <option value="above">Above</option>
+                  </select>
+                </label>
+                <label class="field hidden" id="ann-box-style-wrap">
+                  <span>Box Line</span>
+                  <select id="ann-box-style">
+                    <option value="dashed">Dashed</option>
+                    <option value="solid">Solid</option>
+                    <option value="dotted">Dotted</option>
+                  </select>
+                </label>
+              </div>
+              <div class="field-row three-col">
+                <div class="field">
+                  <span>Color</span>
+                  <div class="color-combo">
+                    <select id="ann-color-select"></select>
+                    <input id="ann-color-custom" type="color" value="#0f172a" />
+                  </div>
+                </div>
+                <label class="field">
+                  <span>Label (optional)</span>
+                  <input id="ann-label-input" type="text" placeholder="e.g. DP" />
+                </label>
+                <label class="field" title="Extra vertical shift in ex (auto-stacks overlapping spans automatically)">
+                  <span>Extra Y (ex)</span>
+                  <input id="ann-yoffset-input" type="number" step="0.25" value="0" />
+                </label>
+              </div>
+            </div>
+          </div>
+
+          <div class="inspector-block">
+            <div class="block-header">
+              <span>Floating Callouts</span>
+              <button id="callout-add-btn" class="btn-mini btn-mini-primary">+ Add on Selected</button>
+            </div>
+            <div id="callouts-list" class="item-list"></div>
+
+            <div id="callout-editor" class="sub-box hidden">
+              <div class="block-header">
+                <span>Edit Callout</span>
+                <button id="callout-delete-btn" class="btn-mini btn-mini-danger">Delete</button>
+              </div>
+              <div class="field-row two-col">
+                <label class="field">
+                  <span>Callout Text</span>
+                  <input id="callout-text-input" type="text" placeholder="\textit{do}-support" />
+                </label>
+                <label class="field">
+                  <span>Target Token</span>
+                  <select id="callout-target-select"></select>
+                </label>
+              </div>
+              <div class="field-row three-col">
+                <label class="field">
+                  <span>Side</span>
+                  <select id="callout-side">
+                    <option value="below">Below</option>
+                    <option value="above">Above</option>
+                    <option value="left">Left</option>
+                    <option value="right">Right</option>
+                  </select>
+                </label>
+                <label class="field">
+                  <span>X Offset (em)</span>
+                  <input id="callout-ox" type="number" step="0.5" value="0" />
+                </label>
+                <label class="field">
+                  <span>Y Offset (em)</span>
+                  <input id="callout-oy" type="number" step="0.5" value="-2" />
+                </label>
+              </div>
+              <div class="field-row two-col">
+                <label class="checkbox-row">
+                  <input id="callout-arrow-chk" type="checkbox" checked />
+                  <span>Pointer arrow</span>
+                </label>
+                <label class="field">
+                  <span>Arrow Shape</span>
+                  <select id="callout-routing">
+                    <option value="curved">Curved</option>
+                    <option value="straight">Straight</option>
+                  </select>
+                </label>
+              </div>
+              <div class="field">
+                <span>Color</span>
+                <div class="color-combo">
+                  <select id="callout-color-select"></select>
+                  <input id="callout-color-custom" type="color" value="#0f172a" />
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- TAB: EXAMPLE SETTINGS -->
+        <div id="tab-example" class="tab-pane">
+          <div class="inspector-block">
+            <div class="block-header"><span>Example Settings</span></div>
+            <div class="field-row two-col">
+              <label class="field">
+                <span>Global Judgment</span>
+                <select id="ex-judge-select">
+                  <option value="">None</option>
+                  <option value="*">* (Ungrammatical)</option>
+                  <option value="?">? (Marginal)</option>
+                  <option value="??">?? (Very marginal)</option>
+                  <option value="*?">*?</option>
+                  <option value="#"># (Semantically odd)</option>
+                </select>
+              </label>
+              <label class="field">
+                <span>Below Skip</span>
+                <select id="ex-skip-select">
+                  <option value="auto">Auto (\BelowArrowSkip)</option>
+                  <option value="always">Always \BelowArrowSkip</option>
+                  <option value="none">None</option>
+                  <option value="custom">Custom…</option>
+                </select>
+              </label>
+            </div>
+            <label id="ex-skip-custom-wrap" class="field hidden">
+              <span>Custom Skip (e.g. 4ex, 2em)</span>
+              <input id="ex-skip-custom-input" type="text" value="2.75ex" />
+            </label>
+          </div>
+
+          <div class="inspector-block">
+            <div class="block-header">
+              <span>Saved Examples (Browser Storage)</span>
+              <button id="save-ex-btn" class="btn-mini btn-mini-primary">Save Current</button>
+            </div>
+            <div id="saved-ex-list" class="item-list"></div>
+          </div>
+        </div>
+      </aside>
+    </div>
+  </div>
+
+  <!-- GROUP / WRAP IN [XP] MODAL -->
+  <div id="lb-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="lb-modal-title">
+    <div class="modal-card" style="width:min(440px, 94vw)">
+      <div class="modal-header">
+        <h2 id="lb-modal-title">Group into Labelled Bracket (<code>\lb{XP}{…}</code>)</h2>
+        <button id="lb-close-btn" class="icon-btn">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="sub-box">
+          <div class="hint-text">Grouping selection:</div>
+          <div id="lb-selection-preview" style="font-family:var(--font-tree);font-size:14.5px;font-weight:600;color:var(--text);"></div>
+        </div>
+        <label class="field">
+          <span>Bracket Label (e.g. <code>XP</code>, <code>DP</code>, <code>\xbar{T}</code>)</span>
+          <input id="lb-label-input" type="text" value="XP" placeholder="XP" />
+        </label>
+        <div class="field">
+          <span>Quick Categories</span>
+          <div id="lb-quick-chips" class="preset-pills"></div>
+        </div>
+        <div id="lb-error" class="error-box hidden"></div>
+      </div>
+      <div class="modal-footer">
+        <button id="lb-cancel-btn" class="btn btn-ghost">Cancel</button>
+        <button id="lb-confirm-btn" class="btn btn-primary">Group with \lb</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- SAVE EXAMPLE MODAL -->
+  <div id="save-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="save-modal-title">
+    <div class="modal-card" style="width:min(400px, 94vw)">
+      <div class="modal-header">
+        <h2 id="save-modal-title">Save Example to Browser Storage</h2>
+        <button id="save-close-btn" class="icon-btn">✕</button>
+      </div>
+      <div class="modal-body">
+        <label class="field">
+          <span>Example Name</span>
+          <input id="save-name-input" type="text" placeholder="e.g. Wh-movement Ex 1" />
+        </label>
+      </div>
+      <div class="modal-footer">
+        <button id="save-cancel-btn" class="btn btn-ghost">Cancel</button>
+        <button id="save-confirm-btn" class="btn btn-primary">Save Example</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- FLATTEN FOREST MODAL -->
+  <div id="import-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="import-modal-title">
+    <div class="modal-card modal-wide">
+      <div class="modal-header">
+        <h2 id="import-modal-title">Flatten LaTeX <code>forest</code> Tree</h2>
+        <button id="import-close-btn" class="icon-btn">✕</button>
+      </div>
+      <div class="modal-body">
+        <p id="import-hint" class="hint-text">
+          Paste any <code>\begin{forest} ... \end{forest}</code> tree (from <strong>SyntaxForest</strong> or <code>instructions.tex</code>) to flatten it into <code>\lb{ParentP}{Child1 Child2}</code> while preserving hierarchy, linear subscript features, and movement arrows!
+        </p>
+
+        <textarea id="import-textarea" class="code-textarea" rows="9" placeholder="\begin{forest}&#10;  [TP [D\\I] [\xbar{T} [T\\have] [VP [V\\drawn] [DP [D\\a] [N\\tree]]]]]&#10;\end{forest}"></textarea>
+
+        <div id="forest-flatten-opts" class="sub-box">
+          <div class="field-row three-col">
+            <label class="field">
+              <span>Flatten Format</span>
+              <select id="flat-format-select">
+                <option value="lb">Labelled Brackets (\lb{ParentP}{...})</option>
+                <option value="words">Plain Words / Terminals</option>
+              </select>
+            </label>
+            <label class="field">
+              <span>Nulls &amp; Traces</span>
+              <select id="flat-null-select">
+                <option value="keep">Keep ($\emptyset$, \st{...})</option>
+                <option value="gap">Convert to \gap</option>
+                <option value="omit-null">Omit $\emptyset$ nodes</option>
+              </select>
+            </label>
+            <div class="field">
+              <span>Options</span>
+              <label class="checkbox-row">
+                <input id="flat-bracket-term-chk" type="checkbox" checked />
+                <span>Bracket heads (<code>\lb{D}{I}</code>)</span>
+              </label>
+            </div>
+          </div>
+          <div class="field-row two-col">
+            <label class="checkbox-row">
+              <input id="flat-preserve-arrows-chk" type="checkbox" checked />
+              <span>Preserve forest arrows, braces &amp; callouts</span>
+            </label>
+            <label class="checkbox-row">
+              <input id="flat-features-chk" type="checkbox" checked />
+              <span>Import features as linear subscripts</span>
+            </label>
+          </div>
+          <div class="field">
+            <span>Flattened Preview (within <code>\ex ... \xe</code>):</span>
+            <pre id="flat-preview-pre" class="preview-pre"></pre>
+          </div>
+        </div>
+
+        <div id="import-error" class="error-box hidden"></div>
+      </div>
+      <div class="modal-footer">
+        <button id="import-cancel-btn" class="btn btn-ghost">Cancel</button>
+        <button id="import-confirm-btn" class="btn btn-primary">Flatten into Editor</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- COMPILE PDF PREVIEW MODAL -->
+  <div id="pdf-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="pdf-modal-title">
+    <div class="modal-card modal-wide">
+      <div class="modal-header">
+        <h2 id="pdf-modal-title">LaTeX (<code>pdflatex</code>) Verification Preview</h2>
+        <button id="pdf-close-btn" class="icon-btn">✕</button>
+      </div>
+      <div class="modal-body">
+        <div id="pdf-status" class="hint-text">Compiling with pdflatex…</div>
+        <div id="pdf-preview-wrap" class="pdf-preview-wrap"></div>
+        <pre id="pdf-log-box" class="error-box hidden"></pre>
+      </div>
+    </div>
+  </div>
+
+  <!-- HELP MODAL -->
+  <div id="help-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="help-modal-title">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2 id="help-modal-title">SyntaxArrow Guide &amp; Shortcuts</h2>
+        <button id="help-close-btn" class="icon-btn">✕</button>
+      </div>
+      <div class="modal-body help-body">
+        <h3>Building Lined Examples</h3>
+        <ul>
+          <li><strong>Click any word/token</strong>: Select it to edit text, formatting (<code>\primary</code>, <code>\secondary</code>, <code>\st</code>, <code>\textsc</code>), index (<code>\ind</code>), or color.</li>
+          <li><strong>Shift+Click / Ctrl+Click</strong>: Select multiple tokens to group into <code>\lb{XP}{…}</code> or attach a span brace/focus underline.</li>
+          <li><strong>Click empty canvas or press Esc</strong>: Deselect tokens (and reveal node names).</li>
+          <li><strong>Double-click any token</strong>: Quick-edit inline.</li>
+          <li><strong>Enter</strong>: Insert a new token to the right of the selected one.</li>
+          <li><strong>C</strong>: Enter <em>Draw Arrow / Line</em> mode (click source token, then target token).</li>
+          <li><strong>Delete / Backspace</strong>: Delete the selected token (when not typing in a field).</li>
+          <li><strong>Ctrl/Cmd + Z / Y</strong>: Undo / Redo.</li>
+        </ul>
+        <h3>Manual Arrows &amp; <code>ling-200b.cls</code> Compatibility</h3>
+        <ul>
+          <li>All movement, binding, and agree arrows are drawn manually with <code>\draw [...] ...;</code> inside <code>\begin{tikzbracket} ... \end{tikzbracket}</code> (never <code>\pic {mvt=...}</code>).</li>
+          <li>Right-angle arrows support <strong>Below</strong> and <strong>Above</strong>; curved arrows support custom angles &amp; looseness; use <strong>X-Shift</strong> / <strong>Y-Shift</strong> on From/To endpoints for fine-tuning.</li>
+          <li><code>\mbox{}</code> is automatically prepended when a <code>\tkn</code> starts a line, and <code>\vspace{\BelowArrowSkip}</code> is included when arrows extend below.</li>
+        </ul>
+        <h3>Flatten <code>forest</code> Trees</h3>
+        <ul>
+          <li>Click <strong>Flatten Forest</strong> to paste any <code>\begin{forest}...\end{forest}</code> tree and flatten it into <code>\lb{ParentP}{Child1 Child2}</code> or plain words while preserving arrows!</li>
+        </ul>
+        <h3>LaTeX Output Scope</h3>
+        <p>The code drawer strictly outputs only what belongs inside <code>\ex ... \xe</code>, ready to paste directly into a <code>ling-200b</code> document.</p>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="js/app.js?v=20261129b"></script>
+</body>
+</html>
