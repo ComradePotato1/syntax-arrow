@@ -2,6 +2,7 @@ import { buildPreset } from '../js/presets.js';
 import { makeToken, makeLine, makeConnector, makeSpanAnnotation } from '../js/state.js';
 import { generateArrowLatex } from '../js/latex-gen.js';
 import { parseForestAst, flattenForestToArrowState } from '../js/forest-flatten.js';
+import { parseLinedLatexToArrowState } from '../js/latex-import.js';
 
 const passed = [];
 const failed = [];
@@ -128,5 +129,48 @@ const quickSubLatex = generateArrowLatex(subState);
 snippets.quick_feat_sub = quickSubLatex;
 assert(quickSubLatex.includes('\\tkn{w1}{have}\\tkn{f1}{\\textsubscript{\\mf{v}\\ja}} \\tkn{w2}{drawn}\\tkn{f2}{\\textsubscript{\\mf{d}}}'), `quick_feat_sub omits spaces only before subscript tokens (got: ${quickSubLatex})`);
 assert(quickSubLatex.includes('\\draw [mvt, dashed, blue] (f1.south)'), `quick_feat_sub draws arrow between subscript feature nodes (got: ${quickSubLatex})`);
+
+// 8. Test direct lined LaTeX import (part inside \ex ... \xe, and wrapped \ex...\xe)
+const directInnerLatex = `\\ljudge{*} $[_\\text{TP}\\,$\\tkn{dp}{the cat} \\lb{T}{\\tkn{w1}{did}\\textsubscript{\\mf{v}\\ja}} \\tkn{t1}{\\gap}$\\,]$ \\\\[1.2ex]
+$[\\textsubscript{\\xbar{C}}]$ % ignore inline or regular words
+`;
+const directFull = `\\ex
+\\ljudge{*} $[_\\text{TP}\\,$\\tkn{dp}{\\primary{What}} did \\tkn{w1}{you} buy\\textsubscript{\\mf{d}} \\tkn{t1}{\\gap}$\\,]$ \\\\[1.2ex]
+$[_\\text{VP}\\,$\\st{read} $\\ldots$ \\tkn{b}{this}$\\,]$
+%
+\\begin{tikzbracket}
+    \\draw [mvt, blue] ([xshift=-0.2em]t1.south) -- ++(0, -\\ArrowHeight) -| ([xshift=0.3em]dp.south)
+        node [arrow-label] {wh-mvt};
+    \\draw [binding, dashed] (b.north) to[out=70, in=110, looseness=1.2] node [pos=0.5, font=\\itshape\\small, below] {agree} (w1.north);
+    \\draw [focus, red] (w1.south west) -- (t1.south east);
+\\end{tikzbracket}
+\\vspace{\\BelowArrowSkip}
+\\xe`;
+const importedDirect = parseLinedLatexToArrowState(directFull);
+const reExportedDirect = generateArrowLatex(importedDirect);
+snippets.direct_lined_import = reExportedDirect;
+assert(importedDirect.lines.length === 2, `direct_lined_import parsed 2 lines (got ${importedDirect.lines.length})`);
+assert(importedDirect.lines[0].judgment === '*', 'direct_lined_import keeps line judgment *');
+assert(importedDirect.lines[0].spaceAfter === '1.2ex', 'direct_lined_import keeps custom spaceAfter');
+assert(importedDirect.lines[0].tokens.some((t) => t.kind === 'lb-open' && t.text === 'TP'), 'direct_lined_import parses $[_\\text{TP}\\,$ as lb-open');
+assert(importedDirect.lines[0].tokens.some((t) => t.text === '\\mf{d}' && t.subscript === true), 'direct_lined_import separates trailing \\textsubscript{\\mf{d}}');
+assert(importedDirect.connectors.length === 2, `direct_lined_import parses 2 connectors (got ${importedDirect.connectors.length})`);
+assert(importedDirect.connectors[0].fromXShift === -0.2 && importedDirect.connectors[0].toXShift === 0.3, 'direct_lined_import preserves xshift');
+assert(importedDirect.connectors[0].label === 'wh-mvt', 'direct_lined_import preserves arrow-label');
+assert(importedDirect.connectors[1].routing === 'curved' && importedDirect.connectors[1].outAngle === 70, 'direct_lined_import preserves curved connector angles');
+assert(importedDirect.annotations.length === 1 && importedDirect.annotations[0].kind === 'focus', 'direct_lined_import preserves focus span');
+assert(reExportedDirect.includes('\\draw [mvt, blue]') && reExportedDirect.includes('\\draw [focus, red]'), 'direct_lined_import re-exports valid tikzbracket LaTeX');
+
+// Also verify \pic import converts into manual \draw on export
+const picInput = `X $\\ldots$ \\tkn{a}{Y} $\\ldots$ Z $\\ldots$ \\tkn{b}{\\gap}
+%
+\\begin{tikzbracket}
+    \\pic {mvt-label={b}{a}{foo}};
+\\end{tikzbracket}
+\\vspace{\\BelowArrowSkip}`;
+const picImported = parseLinedLatexToArrowState(picInput);
+const picReExported = generateArrowLatex(picImported);
+snippets.direct_pic_import = picReExported;
+assert(!picReExported.includes('\\pic') && picReExported.includes('\\draw [mvt] (b.south)'), 'direct_pic_import converts \\pic to manual \\draw');
 
 print(JSON.stringify({ passed, failed, snippets }));

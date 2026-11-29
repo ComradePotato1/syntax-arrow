@@ -17,6 +17,7 @@ import {
 import { buildPreset } from './presets.js';
 import { generateArrowLatex, analyzeArrowPlacement } from './latex-gen.js';
 import { parseForestAst, flattenForestToArrowState } from './forest-flatten.js';
+import { parseLinedLatexToArrowState } from './latex-import.js';
 import { renderExampleSvg } from './renderer.js';
 
 const STORAGE_KEY = 'syntaxarrow_autosave_v2';
@@ -1228,32 +1229,85 @@ function setupCanvasInteractions() {
   }, { passive: false });
 }
 
-// ---------- FLATTEN FOREST MODAL ----------
-function updateFlattenPreview() {
-  const pre = document.getElementById('flat-preview-pre');
+// ---------- IMPORT LATEX / FLATTEN FOREST MODAL ----------
+const FOREST_SAMPLE =
+  `\\begin{forest}\n  [TP\n    [D\\\\I]\n    [\\xbar{T}\n      [T\\\\have\\\\\\smf{v}\\\\\\mf{d}]\n      [VP [V\\\\drawn\\\\\\smf{d}] [DP [D\\\\a\\\\\\smf{n}] [N\\\\tree]]]\n    ]\n  ]\n\\end{forest}`;
+
+const LINED_SAMPLE =
+  `\\tkn{a}{What} did you buy \\tkn{b}{\\gap}\\textsubscript{\\mf{d}\\ja}\n%\n\\begin{tikzbracket}\n    \\draw [mvt] (b.south) -- ++(0, -\\ArrowHeight) -| (a.south);\n\\end{tikzbracket}\n\\vspace{\\BelowArrowSkip}`;
+
+let activeImportMode = 'forest'; // 'forest' | 'lined'
+
+function getFlattenOptions() {
+  return {
+    outputFormat: document.getElementById('flat-format-select').value,
+    nullHandling: document.getElementById('flat-null-select').value,
+    bracketTerminals: document.getElementById('flat-bracket-term-chk').checked,
+    preserveArrows: document.getElementById('flat-preserve-arrows-chk').checked,
+    includeFeatures: document.getElementById('flat-features-chk').checked,
+  };
+}
+
+function updateImportPreview() {
   const errBox = document.getElementById('import-error');
   const raw = document.getElementById('import-textarea').value.trim();
+  const flatPre = document.getElementById('flat-preview-pre');
+  const linedPre = document.getElementById('lined-preview-pre');
+
   if (!raw) {
-    pre.textContent = '';
+    flatPre.textContent = '';
+    linedPre.textContent = '';
     errBox.classList.add('hidden');
     return;
   }
+
   try {
-    const ast = parseForestAst(raw);
-    const flat = flattenForestToArrowState(ast, {
-      outputFormat: document.getElementById('flat-format-select').value,
-      nullHandling: document.getElementById('flat-null-select').value,
-      bracketTerminals: document.getElementById('flat-bracket-term-chk').checked,
-      preserveArrows: document.getElementById('flat-preserve-arrows-chk').checked,
-      includeFeatures: document.getElementById('flat-features-chk').checked,
-    });
-    pre.textContent = generateArrowLatex(flat);
+    if (activeImportMode === 'lined') {
+      const parsed = parseLinedLatexToArrowState(raw);
+      linedPre.textContent = generateArrowLatex(parsed);
+    } else {
+      const ast = parseForestAst(raw);
+      const flat = flattenForestToArrowState(ast, getFlattenOptions());
+      flatPre.textContent = generateArrowLatex(flat);
+    }
     errBox.classList.add('hidden');
   } catch (err) {
-    pre.textContent = '';
+    if (activeImportMode === 'lined') linedPre.textContent = '';
+    else flatPre.textContent = '';
     errBox.textContent = err.message || String(err);
     errBox.classList.remove('hidden');
   }
+}
+
+function setImportMode(mode) {
+  activeImportMode = mode === 'lined' ? 'lined' : 'forest';
+  const isLined = activeImportMode === 'lined';
+
+  document.getElementById('import-mode-forest-btn').classList.toggle('active', !isLined);
+  document.getElementById('import-mode-lined-btn').classList.toggle('active', isLined);
+  document.getElementById('forest-flatten-opts').classList.toggle('hidden', isLined);
+  document.getElementById('lined-import-opts').classList.toggle('hidden', !isLined);
+
+  const hint = document.getElementById('import-hint');
+  const ta = document.getElementById('import-textarea');
+  const confirmBtn = document.getElementById('import-confirm-btn');
+
+  if (isLined) {
+    hint.innerHTML = 'Paste already-written lined LaTeX (contents enclosed in <code>\\ex ... \\xe</code>, including <code>\\tkn</code>, <code>\\lb</code>, <code>\\textsubscript</code>, and <code>tikzbracket</code> arrows) to load it into the editor.';
+    ta.placeholder = LINED_SAMPLE;
+    confirmBtn.textContent = 'Import into Editor';
+    if (!ta.value.trim() || ta.value.trim() === FOREST_SAMPLE.trim()) {
+      ta.value = LINED_SAMPLE;
+    }
+  } else {
+    hint.innerHTML = 'Paste any <code>\\begin{forest} ... \\end{forest}</code> tree (from <strong>SyntaxForest</strong> or <code>instructions.tex</code>) to flatten it into <code>\\lb{ParentP}{Child1 Child2}</code> while preserving hierarchy, linear subscript features, and movement arrows!';
+    ta.placeholder = FOREST_SAMPLE;
+    confirmBtn.textContent = 'Flatten into Editor';
+    if (!ta.value.trim() || ta.value.trim() === LINED_SAMPLE.trim()) {
+      ta.value = FOREST_SAMPLE;
+    }
+  }
+  updateImportPreview();
 }
 
 // ---------- WIRE EVENTS ----------
@@ -1470,40 +1524,33 @@ function wireEvents() {
     URL.revokeObjectURL(a.href);
   };
 
-  // Flatten Forest modal
+  // Import LaTeX / Flatten Forest modal
   const importModal = document.getElementById('import-modal');
-  const openFlattenModal = () => {
-    if (!document.getElementById('import-textarea').value.includes('\\begin{forest}')) {
-      document.getElementById('import-textarea').value =
-        `\\begin{forest}\n  [TP\n    [D\\\\I]\n    [\\xbar{T}\n      [T\\\\have\\\\\\smf{v}\\\\\\mf{d}]\n      [VP [V\\\\drawn\\\\\\smf{d}] [DP [D\\\\a\\\\\\smf{n}] [N\\\\tree]]]\n    ]\n  ]\n\\end{forest}`;
-    }
-    updateFlattenPreview();
+  const openImportModal = () => {
+    setImportMode(activeImportMode);
     importModal.classList.remove('hidden');
   };
-  document.getElementById('import-forest-btn').onclick = openFlattenModal;
-  document.getElementById('drawer-import-btn').onclick = openFlattenModal;
+  document.getElementById('import-forest-btn').onclick = openImportModal;
+  document.getElementById('drawer-import-btn').onclick = openImportModal;
+  document.getElementById('import-mode-forest-btn').onclick = () => setImportMode('forest');
+  document.getElementById('import-mode-lined-btn').onclick = () => setImportMode('lined');
   document.getElementById('import-close-btn').onclick = () => importModal.classList.add('hidden');
   document.getElementById('import-cancel-btn').onclick = () => importModal.classList.add('hidden');
 
   ['import-textarea', 'flat-format-select', 'flat-null-select', 'flat-bracket-term-chk', 'flat-preserve-arrows-chk', 'flat-features-chk']
     .forEach((id) => {
       const el = document.getElementById(id);
-      el.addEventListener('input', updateFlattenPreview);
-      el.addEventListener('change', updateFlattenPreview);
+      el.addEventListener('input', updateImportPreview);
+      el.addEventListener('change', updateImportPreview);
     });
 
   document.getElementById('import-confirm-btn').onclick = () => {
     const raw = document.getElementById('import-textarea').value;
     const errBox = document.getElementById('import-error');
     try {
-      const ast = parseForestAst(raw);
-      const nextState = flattenForestToArrowState(ast, {
-        outputFormat: document.getElementById('flat-format-select').value,
-        nullHandling: document.getElementById('flat-null-select').value,
-        bracketTerminals: document.getElementById('flat-bracket-term-chk').checked,
-        preserveArrows: document.getElementById('flat-preserve-arrows-chk').checked,
-        includeFeatures: document.getElementById('flat-features-chk').checked,
-      });
+      const nextState = activeImportMode === 'lined'
+        ? parseLinedLatexToArrowState(raw)
+        : flattenForestToArrowState(parseForestAst(raw), getFlattenOptions());
       state = nextState;
       setSelection(null);
       ui.selectedConnectorId = state.connectors[0]?.id || null;

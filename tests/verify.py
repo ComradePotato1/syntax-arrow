@@ -42,9 +42,14 @@ def main():
     t.start()
 
     try:
-        for path in ["/", "/styles.css", "/js/app.js", "/js/renderer.js", "/js/forest-flatten.js", "/api/health"]:
+        for path in ["/", "/styles.css", "/js/app.js", "/js/renderer.js", "/js/forest-flatten.js", "/js/latex-import.js", "/api/health"]:
             with urllib.request.urlopen(f"http://127.0.0.1:{port}{path}", timeout=5) as resp:
+                body = resp.read().decode("utf-8", errors="replace")
                 assert resp.status == 200, f"HTTP {path} returned {resp.status}"
+                if path == "/":
+                    assert ">Import Latex<" in body, "Top bar button should read 'Import Latex'"
+                    assert "Copy Code" in body and "Copy Example Code" not in body, "Top bar button should read 'Copy Code'"
+                    assert "import-mode-lined-btn" in body, "Modal should include direct lined LaTeX import option"
         print("HTTP static + /api/health checks passed.")
 
         for name, latex in report["snippets"].items():

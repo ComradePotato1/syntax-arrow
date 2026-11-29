@@ -61,13 +61,13 @@
       </div>
 
       <div class="topbar-right">
-        <button id="import-forest-btn" class="btn btn-ghost" title="Paste \begin{forest}...\end{forest} and flatten into \lb{ParentP}{...}">Flatten Forest</button>
+        <button id="import-forest-btn" class="btn btn-ghost" title="Import lined LaTeX or flatten a \begin{forest}...\end{forest} tree">Import Latex</button>
         <button id="export-svg-btn" class="btn btn-ghost" title="Download vector SVG">Export SVG</button>
         <button id="compile-pdf-btn" class="btn btn-accent-outline hidden" title="Compile snippet with pdflatex to verify exact LaTeX rendering">
           LaTeX Render
         </button>
         <button id="copy-latex-top-btn" class="btn btn-primary" title="Copy LaTeX code (contents inside \ex ... \xe)">
-          Copy Example Code
+          Copy Code
         </button>
         <button id="help-btn" class="icon-btn" title="Keyboard shortcuts &amp; guide">?</button>
       </div>
@@ -181,7 +181,7 @@
               <span id="copy-toast" class="copy-toast hidden">Copied to clipboard!</span>
             </div>
             <div class="drawer-actions">
-              <button id="drawer-import-btn" class="btn-mini">Flatten Forest</button>
+              <button id="drawer-import-btn" class="btn-mini">Import Latex</button>
               <button id="drawer-download-btn" class="btn-mini">Download .tex</button>
               <button id="drawer-copy-btn" class="btn-mini btn-mini-primary">Copy Code</button>
               <button id="drawer-toggle-btn" class="btn-mini" title="Collapse or expand code drawer">▾</button>
@@ -733,14 +733,23 @@
     </div>
   </div>
 
-  <!-- FLATTEN FOREST MODAL -->
+  <!-- IMPORT LATEX / FLATTEN FOREST MODAL -->
   <div id="import-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="import-modal-title">
     <div class="modal-card modal-wide">
       <div class="modal-header">
-        <h2 id="import-modal-title">Flatten LaTeX <code>forest</code> Tree</h2>
+        <h2 id="import-modal-title">Import LaTeX</h2>
         <button id="import-close-btn" class="icon-btn">✕</button>
       </div>
       <div class="modal-body">
+        <div class="import-mode-tabs" role="tablist">
+          <button id="import-mode-forest-btn" class="import-mode-btn active" data-import-mode="forest" type="button">
+            Flatten <code>forest</code> Tree
+          </button>
+          <button id="import-mode-lined-btn" class="import-mode-btn" data-import-mode="lined" type="button">
+            Import Lined Line (<code>\ex ... \xe</code>)
+          </button>
+        </div>
+
         <p id="import-hint" class="hint-text">
           Paste any <code>\begin{forest} ... \end{forest}</code> tree (from <strong>SyntaxForest</strong> or <code>instructions.tex</code>) to flatten it into <code>\lb{ParentP}{Child1 Child2}</code> while preserving hierarchy, linear subscript features, and movement arrows!
         </p>
@@ -785,6 +794,13 @@
           <div class="field">
             <span>Flattened Preview (within <code>\ex ... \xe</code>):</span>
             <pre id="flat-preview-pre" class="preview-pre"></pre>
+          </div>
+        </div>
+
+        <div id="lined-import-opts" class="sub-box hidden">
+          <div class="field">
+            <span>Parsed Preview (within <code>\ex ... \xe</code>):</span>
+            <pre id="lined-preview-pre" class="preview-pre"></pre>
           </div>
         </div>
 
@@ -837,9 +853,9 @@
           <li>Right-angle arrows support <strong>Below</strong> and <strong>Above</strong>; curved arrows support custom angles &amp; looseness; use <strong>X-Shift</strong> / <strong>Y-Shift</strong> on From/To endpoints for fine-tuning.</li>
           <li><code>\mbox{}</code> is automatically prepended when a <code>\tkn</code> starts a line, and <code>\vspace{\BelowArrowSkip}</code> is included when arrows extend below.</li>
         </ul>
-        <h3>Flatten <code>forest</code> Trees</h3>
+        <h3>Import LaTeX &amp; Flatten <code>forest</code> Trees</h3>
         <ul>
-          <li>Click <strong>Flatten Forest</strong> to paste any <code>\begin{forest}...\end{forest}</code> tree and flatten it into <code>\lb{ParentP}{Child1 Child2}</code> or plain words while preserving arrows!</li>
+          <li>Click <strong>Import Latex</strong> to either paste any <code>\begin{forest}...\end{forest}</code> tree (flattened into <code>\lb{ParentP}{Child1 Child2}</code> or plain words) or directly import already-written lined LaTeX (contents enclosed in <code>\ex ... \xe</code>)!</li>
         </ul>
         <h3>LaTeX Output Scope</h3>
         <p>The code drawer strictly outputs only what belongs inside <code>\ex ... \xe</code>, ready to paste directly into a <code>ling-200b</code> document.</p>
