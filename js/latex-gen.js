@@ -29,6 +29,9 @@ export function formatTokenContent(tok) {
       content = `\\textcolor{${effColor}}{${content}}`;
     }
   }
+  if (tok.subscript) {
+    content = `\\textsubscript{${content}}`;
+  }
   return content;
 }
 
@@ -181,8 +184,9 @@ export function generateArrowLatex(state) {
         : renderTokenLatex(tok, atVisualStart, openHasTkn);
       if (
         str &&
-        !(prevKind === 'lb-open' && !prevSafeOpen) &&
-        !(tok.kind === 'lb-close' && !isSafe) &&
+        prevKind !== 'lb-open' &&
+        tok.kind !== 'lb-close' &&
+        !tok.subscript &&
         !(str.endsWith('}') && prevKind === null)
       ) {
         str += ' ';

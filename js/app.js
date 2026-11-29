@@ -112,11 +112,11 @@ const SYMBOLS = [
 
 const QUICK_FEATURES = [
   { label: '[•D•]', latex: '\\mf{d}' },
-  { label: '[•D•]✓', latex: '\\smf{d}' },
+  { label: '[•D•]✓', latex: '\\mf{d}\\ja' },
   { label: '[+T+]', latex: '\\hf{t}' },
-  { label: '[+T+]✓', latex: '\\shf{t}' },
+  { label: '[+T+]✓', latex: '\\hf{t}\\ja' },
   { label: '[⋆φ⋆]', latex: '\\af{$\\varphi$}' },
-  { label: '[⋆φ⋆]✓', latex: '\\saf{$\\varphi$}' },
+  { label: '[⋆φ⋆]✓', latex: '\\af{$\\varphi$}\\ja' },
   { label: '[∧wh∧]', latex: '\\mvf{wh}' },
   { label: '[F]', latex: '\\feature{F}' },
 ];
@@ -185,7 +185,7 @@ function buildPalettes() {
     btn.onmousedown = (e) => e.preventDefault();
     btn.onclick = () => {
       if (insertIntoActiveInput(f.latex)) return;
-      insertTokenRelative(ui.selectedTokenId, 'right', f.latex);
+      insertTokenRelative(ui.selectedTokenId, 'right', f.latex, { subscript: true });
     };
     featGrid.appendChild(btn);
   }
@@ -314,14 +314,14 @@ function positionFloatingBar() {
 }
 
 // ---------- TOKEN MUTATIONS ----------
-function insertTokenRelative(refTokenId, side = 'right', text = 'word') {
+function insertTokenRelative(refTokenId, side = 'right', text = 'word', opts = {}) {
   const entry = refTokenId ? findTokenEntry(state, refTokenId) : null;
   const lines = state.lines;
   if (lines.length === 0) lines.push(makeLine([]));
   const lIdx = entry ? entry.lineIdx : 0;
   const line = lines[lIdx];
   const tIdx = entry ? entry.colIdx : Math.max(0, line.tokens.length - 1);
-  const newTok = makeToken(text);
+  const newTok = makeToken(text, opts);
   const insertIdx = line.tokens.length === 0 ? 0 : (side === 'left' ? tIdx : tIdx + 1);
   line.tokens.splice(insertIdx, 0, newTok);
   setSelection(newTok.id);
@@ -541,12 +541,14 @@ function renderTokenInspector() {
   document.getElementById('tok-italic-btn').classList.toggle('active', Boolean(tok.italic));
   document.getElementById('tok-sc-btn').classList.toggle('active', Boolean(tok.smallCaps));
   document.getElementById('tok-strike-btn').classList.toggle('active', Boolean(tok.strike));
+  document.getElementById('tok-sub-btn').classList.toggle('active', Boolean(tok.subscript));
   document.getElementById('tok-gray-btn').classList.toggle('active', Boolean(tok.unpronounced));
 
   document.getElementById('tok-bold-btn').onclick = () => { tok.bold = !tok.bold; commitState(); };
   document.getElementById('tok-italic-btn').onclick = () => { tok.italic = !tok.italic; commitState(); };
   document.getElementById('tok-sc-btn').onclick = () => { tok.smallCaps = !tok.smallCaps; commitState(); };
   document.getElementById('tok-strike-btn').onclick = () => { tok.strike = !tok.strike; commitState(); };
+  document.getElementById('tok-sub-btn').onclick = () => { tok.subscript = !tok.subscript; commitState(); };
   document.getElementById('tok-gray-btn').onclick = () => { tok.unpronounced = !tok.unpronounced; commitState(); };
 
   const idxInp = document.getElementById('tok-index-input');

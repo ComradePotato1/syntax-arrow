@@ -87,6 +87,7 @@ export function makeToken(text = 'word', opts = {}) {
     bold: false,
     italic: false,
     smallCaps: false,
+    subscript: false,
     strike: false,
     unpronounced: false,
     color: '',
@@ -233,6 +234,12 @@ export function tokenSummaryLabel(token) {
     .replace(/\\pres/g, 'TnsPRES')
     .replace(/\\vP/g, 'vP')
     .replace(/\\littlev/g, 'v')
+    .replace(/\\ja/g, '✓')
+    .replace(/\\mf\{([^}]*)\}/g, '[•$1•]')
+    .replace(/\\hf\{([^}]*)\}/g, '[+$1+]')
+    .replace(/\\af\{([^}]*)\}/g, '[⋆$1⋆]')
+    .replace(/\\mvf\{([^}]*)\}/g, '[∧$1∧]')
+    .replace(/\\feature\{([^}]*)\}/g, '[$1]')
     .replace(/\\textsc\{([^}]*)\}/g, (_, g) => g.toUpperCase());
   if (txt.length > 22) txt = `${txt.slice(0, 20)}…`;
   return token.name ? `${txt} (${token.name})` : txt;

@@ -91,22 +91,52 @@ function formatInlineLatex(rawText, opts = {}) {
     s += `\\ind{${opts.index.trim()}}`;
   }
 
-  function formatFeatMacro(satPrefix, kind, val) {
+  const isTokenSub = Boolean(opts.subscript);
+  let subscript = isTokenSub;
+
+  function pushFeatSegments(satPrefix, kind, val, inSub) {
     const up = (val || '').replace(/\$\\varphi\$|\\varphi/g, 'φ').toUpperCase();
-    let sym = `[${up}]`;
-    if (kind === 'mf') sym = `[•${up}•]`;
-    else if (kind === 'hf') sym = `[+${up}+]`;
-    else if (kind === 'af') sym = `[⋆${up}⋆]`;
-    else if (kind === 'mvf') sym = `[∧${up}∧]`;
-    return sym + (satPrefix === 's' ? '✓' : '');
+    segments.push({ text: '[', sub: inSub });
+    if (kind === 'mf') {
+      segments.push({ text: '•', featSym: true, sub: inSub });
+      segments.push({ text: up, smallCaps: true, sub: inSub });
+      segments.push({ text: '•', featSym: true, sub: inSub });
+    } else if (kind === 'hf') {
+      segments.push({ text: '+', featSym: true, sub: inSub });
+      segments.push({ text: up, smallCaps: true, sub: inSub });
+      segments.push({ text: '+', featSym: true, sub: inSub });
+    } else if (kind === 'af') {
+      segments.push({ text: '⋆', featSym: true, sub: inSub });
+      segments.push({ text: up, smallCaps: true, sub: inSub });
+      segments.push({ text: '⋆', featSym: true, sub: inSub });
+    } else if (kind === 'mvf') {
+      segments.push({ text: '∧', featSym: true, sub: inSub });
+      segments.push({ text: up, smallCaps: true, sub: inSub });
+      segments.push({ text: '∧', featSym: true, sub: inSub });
+    } else {
+      segments.push({ text: up, smallCaps: true, sub: inSub });
+    }
+    segments.push({ text: ']', sub: inSub });
+    if (satPrefix === 's') {
+      segments.push({ text: '✓', sub: inSub });
+    }
   }
 
   // Expand \textsubscript{...} containing linear features/text into sub segments
   function pushExpandedSub(subBody) {
-    const clean = subBody
-      .replace(/\\(s?)(mf|hf|af|mvf|feature)\{([^{}]*(?:\{[^{}]*\}[^{}]*)*)\}/g, (_, sp, k, v) => formatFeatMacro(sp, k, v))
-      .replace(/✓/g, '✓');
-    segments.push({ text: clean, sub: true, smallCaps: true });
+    const featRe = /\\(s?)(mf|hf|af|mvf|feature)\{([^{}]*(?:\{[^{}]*\}[^{}]*)*)\}/g;
+    let subLast = 0;
+    let fm;
+    while ((fm = featRe.exec(subBody)) !== null) {
+      if (fm.index > subLast) {
+        segments.push({ text: subBody.slice(subLast, fm.index), sub: true });
+      }
+      pushFeatSegments(fm[1], fm[2], fm[3], true);
+      subLast = featRe.lastIndex;
+    }
+    if (subLast < subBody.length) {
+      segments.push({ text: subBody.slice(subLast), sub: true });
+    }
   }
 
   const segments = [];
@@ -115,69 +145,80 @@ function formatInlineLatex(rawText, opts = {}) {
   let m;
   while ((m = tokenRegex.exec(s)) !== null) {
     if (m.index > last) {
-      segments.push({ text: s.slice(last, m.index) });
+      segments.push({ text: s.slice(last, m.index), sub: isTokenSub });
     }
     if (m[1] !== undefined) {
-      segments.push({ text: m[1], overbar: true });
+      segments.push({ text: m[1], overbar: true, sub: isTokenSub });
     } else if (m[2] !== undefined) {
-      segments.push({ text: m[2] });
-      segments.push({ text: '0', sup: true });
+      segments.push({ text: m[2], sub: isTokenSub });
+      segments.push({ text: '0', sup: true, nestedSub: isTokenSub });
     } else if (m[3] === 'past') {
-      segments.push({ text: 'Tns' });
-      segments.push({ text: 'PAST', sub: true, smallCaps: true });
+      segments.push({ text: 'Tns', sub: isTokenSub });
+      segments.push({ text: 'PAST', sub: true, smallCaps: true, nestedSub: isTokenSub });
     } else if (m[3] === 'pres') {
-      segments.push({ text: 'Tns' });
-      segments.push({ text: 'PRES', sub: true, smallCaps: true });
+      segments.push({ text: 'Tns', sub: isTokenSub });
+      segments.push({ text: 'PRES', sub: true, smallCaps: true, nestedSub: isTokenSub });
     } else if (m[4] !== undefined) {
-      segments.push({ text: 't', italic: true });
-      segments.push({ text: m[4], sub: true });
+      segments.push({ text: 't', italic: true, sub: isTokenSub });
+      segments.push({ text: m[4], sub: true, nestedSub: isTokenSub });
     } else if (m[5] !== undefined) {
-      segments.push({ text: m[5], sub: true });
+      segments.push({ text: m[5], sub: true, nestedSub: isTokenSub });
     } else if (m[6] !== undefined) {
       pushExpandedSub(m[6]);
     } else if (m[7] !== undefined) {
-      segments.push({ text: `[Spec, ${m[7]}]` });
+      segments.push({ text: `[Spec, ${m[7]}]`, sub: isTokenSub });
     } else if (m[8] !== undefined) {
-      segments.push({ text: `[Comp, ${m[8]}]` });
+      segments.push({ text: `[Comp, ${m[8]}]`, sub: isTokenSub });
     } else if (m[9] !== undefined) {
-      segments.push({ text: m[9], smallCaps: true });
+      segments.push({ text: m[9], smallCaps: true, sub: isTokenSub });
     } else if (m[10] !== undefined) {
-      segments.push({ text: '[' });
-      segments.push({ text: m[10], sub: true });
-      segments.push({ text: ` ${m[11]} ]` });
+      segments.push({ text: '[', sub: isTokenSub });
+      segments.push({ text: m[10], sub: true, nestedSub: isTokenSub });
+      segments.push({ text: ` ${m[11]} ]`, sub: isTokenSub });
     } else if (m[13] !== undefined) {
-      segments.push({ text: formatFeatMacro(m[12], m[13], m[14]), smallCaps: true });
+      pushFeatSegments(m[12], m[13], m[14], isTokenSub);
     } else if (m[15] !== undefined) {
       const mathM = m[15].match(/^([a-zA-Z]+)_\{?([^}]+)\}?$/);
       if (mathM) {
-        segments.push({ text: mathM[1], italic: true });
-        segments.push({ text: mathM[2], sub: true });
+        segments.push({ text: mathM[1], italic: true, sub: isTokenSub });
+        segments.push({ text: mathM[2], sub: true, nestedSub: isTokenSub });
       } else {
-        segments.push({ text: m[15] });
+        segments.push({ text: m[15], sub: isTokenSub });
       }
     }
     last = tokenRegex.lastIndex;
   }
   if (last < s.length) {
-    segments.push({ text: s.slice(last) });
+    segments.push({ text: s.slice(last), sub: isTokenSub });
   }
-  if (segments.length === 0) segments.push({ text: '' });
+  if (segments.length === 0) segments.push({ text: '', sub: isTokenSub });
 
-  let charCount = 0;
+  let approxWidth = 0;
   for (const seg of segments) {
-    const scale = (seg.sub || seg.sup) ? 0.68 : seg.smallCaps ? 0.85 : 1;
-    charCount += seg.text.length * scale;
+    if (seg.featSym) {
+      // Match LaTeX math symbol width ($\bullet$, $+$, $\star$, $\wedge$)
+      approxWidth += (seg.sub ? 0.34 : 0.45) * EM_PX * seg.text.length;
+    } else if (seg.nestedSub) {
+      approxWidth += seg.text.length * 0.52 * EM_PX * 0.55;
+    } else if (seg.sub || seg.sup) {
+      const base = seg.smallCaps ? 0.68 : 0.62;
+      approxWidth += seg.text.length * base * 11.3;
+    } else {
+      const base = seg.smallCaps ? 0.62 : 0.50;
+      approxWidth += seg.text.length * base * EM_PX;
+    }
   }
 
   return {
     isGapOnly: false,
     segments,
+    subscript,
     strike,
     bold,
     italic,
     smallCaps,
     color,
-    approxWidth: Math.max(8, charCount * 7.6),
+    approxWidth: Math.max(8, approxWidth),
   };
 }
 
@@ -192,12 +233,41 @@ function createTextElement(tok, rich, effColor) {
     'font-variant': rich.smallCaps ? 'small-caps' : undefined,
   });
 
+  const wholeTokenSub = Boolean(rich.subscript);
   for (const seg of rich.segments) {
+    const isNested = Boolean(seg.nestedSub);
+    const isSubOrSup = !wholeTokenSub && (seg.sub || seg.sup);
+    let fontSize = '15.5';
+    if (wholeTokenSub) {
+      if (isNested) fontSize = '8.8';
+      else if (seg.featSym) fontSize = '12.2';
+      else if (seg.smallCaps) fontSize = '10.2';
+      else fontSize = '11.3';
+    } else if (seg.sub || seg.sup) {
+      if (seg.featSym) fontSize = '12.2';
+      else if (seg.smallCaps) fontSize = '10.2';
+      else fontSize = '11.3';
+    } else if (seg.featSym) {
+      fontSize = '16.5';
+    } else if (seg.smallCaps) {
+      fontSize = '13';
+    }
+
+    let shift;
+    if (wholeTokenSub) {
+      // Whole token text node is shifted down at <text y=...>; only nested sub/sup shifts further.
+      if (isNested && seg.sup) shift = '3.5';
+      else if (isNested && seg.sub) shift = '-2.5';
+    } else if (isSubOrSup) {
+      shift = seg.sup ? '5' : '-4.2';
+    }
+
     txt.appendChild(el('tspan', {
-      'font-size': seg.sub || seg.sup ? '10.5' : seg.smallCaps ? '13' : '15.5',
+      'font-size': fontSize,
       'font-style': seg.italic ? 'italic' : undefined,
       'font-variant': seg.smallCaps ? 'small-caps' : undefined,
-      'baseline-shift': seg.sub ? '-3.5' : seg.sup ? '5' : undefined,
+      'letter-spacing': seg.featSym ? (wholeTokenSub || seg.sub ? '0.9' : '1.1') : undefined,
+      'baseline-shift': shift,
       'text-decoration': seg.overbar ? 'overline' : undefined,
     }, [seg.text]));
   }
@@ -340,22 +410,34 @@ export function renderExampleSvg(svg, state, ui) {
         }
       }
 
-      const gap = prevKind === null
-        ? 0
-        : (prevKind === 'lb-open' || tok.kind === 'lb-close')
-          ? 2
-          : (isNode ? 8 : 6);
+      let gap = 0;
+      if (prevKind !== null) {
+        if (prevKind === 'lb-open' || tok.kind === 'lb-close') {
+          // \, = 0.167em; if followed by \tkn, \tkn adds ~ - 0.5ex = +0.114em
+          gap = (0.167 + (isNode ? 0.114 : 0)) * EM_PX;
+        } else if (tok.subscript) {
+          // No inter-word space before subscript tokens; only \tkn's (~ - 0.5ex)
+          gap = isNode ? 0.114 * EM_PX : 0;
+        } else {
+          // Normal LaTeX inter-word space (0.33em) + \tkn offset (0.114em) if linked
+          gap = (0.33 + (isNode ? 0.114 : 0)) * EM_PX;
+        }
+      }
       xPos += gap;
       const left = xPos;
       const right = xPos + measuredW;
       const cx = (left + right) / 2;
-      const cy = cursorY + rowHeight / 2;
+      const isSubTok = Boolean(tok.subscript && tok.kind !== 'lb-open' && tok.kind !== 'lb-close');
+      const subOffsetY = isSubTok ? 4.5 : 0;
+      const cy = cursorY + rowHeight / 2 + subOffsetY;
+      const boxTop = isSubTok ? cursorY + 5 : cursorY;
+      const boxBottom = isSubTok ? cursorY + rowHeight + 3 : cursorY + rowHeight;
 
       // Position background rect and visual glyph
       bgRect.setAttribute('x', String(left - 2));
-      bgRect.setAttribute('y', String(cursorY - 1));
+      bgRect.setAttribute('y', String(boxTop - 1));
       bgRect.setAttribute('width', String(measuredW + 4));
-      bgRect.setAttribute('height', String(rowHeight + 2));
+      bgRect.setAttribute('height', String((boxBottom - boxTop) + 2));
 
       if (txtEl) {
         txtEl.setAttribute('x', String(cx));
@@ -387,7 +469,7 @@ export function renderExampleSvg(svg, state, ui) {
       if (ui.showNodeBadges && tok.name) {
         g.appendChild(el('text', {
           x: cx,
-          y: cursorY - 5,
+          y: boxTop - 5,
           'text-anchor': 'middle',
           'font-family': 'var(--font-mono)',
           'font-size': '9.5',
@@ -405,10 +487,10 @@ export function renderExampleSvg(svg, state, ui) {
         right,
         tknLeft,
         tknRight,
-        top: cursorY,
-        bottom: cursorY + rowHeight,
+        top: boxTop,
+        bottom: boxBottom,
         cx,
-        cy,
+        cy: (boxTop + boxBottom) / 2,
         token: tok,
       });
       xPos = right;

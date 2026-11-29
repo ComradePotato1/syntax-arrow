@@ -1,5 +1,5 @@
 import { buildPreset } from '../js/presets.js';
-import { makeSpanAnnotation } from '../js/state.js';
+import { makeToken, makeLine, makeConnector, makeSpanAnnotation } from '../js/state.js';
 import { generateArrowLatex } from '../js/latex-gen.js';
 import { parseForestAst, flattenForestToArrowState } from '../js/forest-flatten.js';
 
@@ -56,8 +56,8 @@ const flat11 = flattenForestToArrowState(ast11, { outputFormat: 'lb', bracketTer
 const flat11Latex = generateArrowLatex(flat11);
 snippets.flat_ex11_lb = flat11Latex;
 assert(flat11Latex.includes('\\lb{TP}{\\lb{D}{I}'), 'flat_ex11_lb keeps TP and D parents');
-assert(flat11Latex.includes('have\\textsubscript{\\mf{v}\\ja\\mf{d}}'), 'flat_ex11_lb imports leaf features linearly as subscript');
-assert(flat11Latex.includes('\\lb{\\xbar{T}\\mf{d}\\ja}{'), 'flat_ex11_lb imports proj-feature linearly on parent label');
+assert(flat11Latex.includes('have\\textsubscript{\\mf{v}\\ja}\\textsubscript{\\mf{d}}'), 'flat_ex11_lb emits each leaf feature as a separate subscript token');
+assert(flat11Latex.includes('\\lb{\\xbar{T}}{') && flat11Latex.includes('}\\textsubscript{\\mf{d}\\ja}'), 'flat_ex11_lb emits proj-feature as separate subscript token');
 assert(flat11Latex.includes('\\lb{VP}{\\lb{V}{drawn\\textsubscript{\\mf{d}\\ja}} \\lb{DP}{\\lb{D}{a\\textsubscript{\\mf{n}\\ja}} \\lb{N}{tree}}}'), 'flat_ex11_lb preserves full VP/DP/D/N hierarchy');
 
 // 4. Test forest flattening with movement arrow (Ex 13 Affix Hopping)
@@ -79,7 +79,7 @@ const ast13 = parseForestAst(forestEx13);
 const flat13 = flattenForestToArrowState(ast13, { outputFormat: 'lb', bracketTerminals: true, preserveArrows: true, includeFeatures: true });
 const flat13Latex = generateArrowLatex(flat13);
 snippets.flat_ex13_lb = flat13Latex;
-assert(flat13Latex.includes('\\tkn{T}{\\past\\textsubscript{\\hf{aux}\\ja\\hf{neg}\\ja}}'), 'flat_ex13 preserves T node and linear subscript features');
+assert(flat13Latex.includes('\\tkn{T}{\\past}\\textsubscript{\\hf{aux}\\ja}\\textsubscript{\\hf{neg}\\ja}'), 'flat_ex13 preserves T node and separate subscript feature tokens');
 assert(flat13Latex.includes('\\tkn{V}{think}'), 'flat_ex13 preserves V node');
 assert(flat13Latex.includes('\\draw [mvt, dashed] (T.south)'), 'flat_ex13 preserves manual dashed mvt arrow');
 assert(flat13Latex.includes('Affix Hopping'), 'flat_ex13 preserves arrow label');
@@ -107,5 +107,26 @@ const xShiftLatex = generateArrowLatex(xShiftState);
 snippets.xshift_ex = xShiftLatex;
 assert(xShiftLatex.includes('([xshift=-0.3em]b.south)'), `fromXShift emitted (got: ${xShiftLatex})`);
 assert(xShiftLatex.includes('([xshift=0.4em]a.south)'), `toXShift emitted (got: ${xShiftLatex})`);
+
+// 7. Test separate subscript feature token + arrow targeting a feature node directly
+const subState = buildPreset('blank_lined');
+const fTok1 = makeToken('\\mf{v}\\ja', { subscript: true, name: 'f1' });
+const fTok2 = makeToken('\\mf{d}', { subscript: true, name: 'f2' });
+subState.lines = [makeLine([
+  makeToken('have', { name: 'w1' }),
+  fTok1,
+  makeToken('drawn', { name: 'w2' }),
+  fTok2,
+])];
+subState.connectors = [makeConnector(fTok1.id, fTok2.id, {
+  stylePreset: 'agree',
+  direction: 'below',
+  linePattern: 'dashed',
+  color: 'blue',
+})];
+const quickSubLatex = generateArrowLatex(subState);
+snippets.quick_feat_sub = quickSubLatex;
+assert(quickSubLatex.includes('\\tkn{w1}{have}\\tkn{f1}{\\textsubscript{\\mf{v}\\ja}} \\tkn{w2}{drawn}\\tkn{f2}{\\textsubscript{\\mf{d}}}'), `quick_feat_sub omits spaces only before subscript tokens (got: ${quickSubLatex})`);
+assert(quickSubLatex.includes('\\draw [mvt, dashed, blue] (f1.south)'), `quick_feat_sub draws arrow between subscript feature nodes (got: ${quickSubLatex})`);
 
 print(JSON.stringify({ passed, failed, snippets }));

@@ -398,7 +398,7 @@ function splitLeafParts(node) {
   return { category, word, features };
 }
 
-function parseLeafWordToken(rawWord, features, opts, node) {
+function parseLeafWordToken(rawWord, opts, node) {
   let s = (rawWord || '').trim();
   let strike = false;
   let unpronounced = Boolean(opts.inheritedGray || node.unpronounced);
@@ -425,10 +425,6 @@ function parseLeafWordToken(rawWord, features, opts, node) {
     unpronounced = false;
   }
 
-  if (opts.includeFeatures && features && features.length > 0) {
-    s = `${s}\\textsubscript{${features.join('')}}`;
-  }
-
   return makeToken(s, {
     name: node.name || '',
     strike,
@@ -442,7 +438,7 @@ function parseLeafWordToken(rawWord, features, opts, node) {
 
 /**
  * Flattens a parsed forest AST into a lined SyntaxArrow state.
- * Preserves parent hierarchy via \lb{Parent}{...} and imports features linearly as subscripts.
+ * Preserves parent hierarchy via \lb{Parent}{...} and emits features as separate subscript nodes.
  */
 export function flattenForestToArrowState(ast, options = {}) {
   const opts = {
@@ -457,6 +453,21 @@ export function flattenForestToArrowState(ast, options = {}) {
   const forestSpanMap = new Map();
   const tokens = [];
   const annotations = [];
+
+  function pushFeatureTokens(feats, isGray, color) {
+    if (!opts.includeFeatures || !feats || feats.length === 0) return [];
+    const created = [];
+    for (const f of feats) {
+      const fTok = makeToken(f, {
+        subscript: true,
+        unpronounced: isGray,
+        color,
+      });
+      tokens.push(fTok);
+      created.push(fTok);
+    }
+    return created;
+  }
 
   function walk(node, inheritedGray = false) {
     const isGray = inheritedGray || Boolean(node.unpronounced);
@@ -473,29 +484,32 @@ export function flattenForestToArrowState(ast, options = {}) {
         ...(node.projFeatures || []).map(normalizeLinearFeature),
       ];
       const displayWord = word || (category && opts.outputFormat === 'words' ? category : '$\\emptyset$');
-      const tok = parseLeafWordToken(displayWord, allFeats, { ...opts, inheritedGray: isGray }, node);
+      const tok = parseLeafWordToken(displayWord, { ...opts, inheritedGray: isGray }, node);
 
+      let lastTokId = tok.id;
       if (opts.outputFormat === 'lb' && opts.bracketTerminals && category) {
-        tokens.push(makeLbOpen(category), tok, makeLbClose());
+        tokens.push(makeLbOpen(category), tok);
+        const fToks = pushFeatureTokens(allFeats, isGray, node.nodeColor || '');
+        const closeTok = makeLbClose();
+        tokens.push(closeTok);
+        if (fToks.length) lastTokId = fToks[fToks.length - 1].id;
       } else {
         tokens.push(tok);
+        const fToks = pushFeatureTokens(allFeats, isGray, node.nodeColor || '');
+        if (fToks.length) lastTokId = fToks[fToks.length - 1].id;
       }
 
-      const span = { firstTokenId: tok.id, lastTokenId: tok.id, repTokenId: tok.id };
+      const span = { firstTokenId: tok.id, lastTokenId: lastTokId, repTokenId: tok.id };
       forestSpanMap.set(node.id, span);
       return span;
     }
 
     const rawLines = node.rawLines || [];
-    let parentLabel = rawLines[0] || '';
-    const parentFeats = rawLines.slice(1).filter(isFeatureLine).map(normalizeLinearFeature);
-    for (const pf of node.projFeatures || []) {
-      parentFeats.push(normalizeLinearFeature(pf));
-    }
-    if (opts.includeFeatures && parentLabel && parentFeats.length > 0) {
-      // Inside \lb{label}{...}, label is already subscripted via _\text{...}
-      parentLabel = `${parentLabel}${parentFeats.join('')}`;
-    }
+    const parentLabel = rawLines[0] || '';
+    const parentFeats = [
+      ...rawLines.slice(1).filter(isFeatureLine).map(normalizeLinearFeature),
+      ...(node.projFeatures || []).map(normalizeLinearFeature),
+    ];
 
     let openTok = null;
     if (opts.outputFormat === 'lb' && parentLabel) {
@@ -519,8 +533,9 @@ export function flattenForestToArrowState(ast, options = {}) {
     }
 
     if (childSpans.length === 0) return null;
+    const fToks = pushFeatureTokens(parentFeats, isGray, node.nodeColor || '');
     const firstId = childSpans[0].firstTokenId;
-    const lastId = childSpans[childSpans.length - 1].lastTokenId;
+    const lastId = fToks.length ? fToks[fToks.length - 1].id : childSpans[childSpans.length - 1].lastTokenId;
     const repId = childSpans[0].repTokenId;
     const span = { firstTokenId: firstId, lastTokenId: lastId, repTokenId: repId };
     forestSpanMap.set(node.id, span);
