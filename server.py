@@ -18,7 +18,7 @@ HAS_PDFLATEX = shutil.which("pdflatex") is not None and shutil.which("pdftoppm")
 
 # Fallback preamble reproducing ling-200b.cls TikZ/arrow/gloss macros when libertine.sty or expex.sty is absent
 FALLBACK_PREAMBLE = r"""
-\documentclass[border=24pt]{standalone}
+\documentclass[11pt,border=24pt]{standalone}
 \usepackage[utf8]{inputenc}
 \usepackage{amsmath}
 \usepackage{tikz}

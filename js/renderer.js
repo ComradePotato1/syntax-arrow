@@ -1,6 +1,9 @@
 import { colorToCss, collectTokens } from './state.js';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
+const EM_PX = 15.5; // matches SVG font-size 15.5px (ling-200b 11pt = 10.95pt)
+const EX_PX = EM_PX * 0.432; // matches Libertine/CM ex/em ratio (~4.73pt / 10.95pt)
+const PT_PX = EM_PX / 10.95;
 
 function el(tag, attrs = {}, children = []) {
   const node = document.createElementNS(SVG_NS, tag);
@@ -14,14 +17,14 @@ function el(tag, attrs = {}, children = []) {
   return node;
 }
 
-function parseLenPx(val, unitHint = 'em', fallbackPx = 18.75) {
+function parseLenPx(val, unitHint = 'em', fallbackPx = 2.5 * EX_PX) {
   if (val === undefined || val === null || val === '') return fallbackPx;
   const s = String(val).trim();
   const num = parseFloat(s);
   if (Number.isNaN(num)) return fallbackPx;
-  if (s.endsWith('pt')) return num * 1.333;
-  if (s.endsWith('ex') || (!s.endsWith('em') && unitHint === 'ex')) return num * 7.5;
-  return num * 15;
+  if (s.endsWith('pt')) return num * PT_PX;
+  if (s.endsWith('ex') || (!s.endsWith('em') && unitHint === 'ex')) return num * EX_PX;
+  return num * EM_PX;
 }
 
 function formatInlineLatex(rawText, opts = {}) {
@@ -45,7 +48,10 @@ function formatInlineLatex(rawText, opts = {}) {
     if (scM) { smallCaps = true; raw = scM[1]; changed = true; continue; }
   }
 
+  // Handle pure \gap token specially (\rule[-1.25pt]{1.5em}{0.75pt}\, in ling-200b.cls)
   if (raw === '\\gap' && !opts.index) {
+    const ruleW = 1.5 * EM_PX;
+    const thinSpace = 0.167 * EM_PX;
     return {
       isGapOnly: true,
       segments: [],
@@ -54,7 +60,8 @@ function formatInlineLatex(rawText, opts = {}) {
       italic,
       smallCaps,
       color,
-      approxWidth: 26,
+      ruleWidth: ruleW,
+      approxWidth: ruleW + thinSpace,
     };
   }
 
@@ -170,62 +177,14 @@ function formatInlineLatex(rawText, opts = {}) {
     italic,
     smallCaps,
     color,
-    approxWidth: Math.max(14, charCount * 8.1 + 8),
+    approxWidth: Math.max(8, charCount * 7.6),
   };
 }
 
-function renderFormattedToken(tok, cx, cy, defaultColor) {
-  const g = el('g');
-
-  if (tok.kind === 'lb-open') {
-    const subRich = formatInlineLatex(tok.text || 'XP');
-    const txt = el('text', {
-      x: cx,
-      y: cy,
-      class: 'svg-text-line',
-      fill: defaultColor,
-    });
-    txt.appendChild(el('tspan', { 'font-size': '16' }, ['[']));
-    for (const seg of subRich.segments) {
-      txt.appendChild(el('tspan', {
-        'font-size': '10.5',
-        'baseline-shift': '-4',
-        'text-decoration': seg.overbar ? 'overline' : undefined,
-      }, [seg.text]));
-    }
-    g.appendChild(txt);
-    return g;
-  }
-
-  if (tok.kind === 'lb-close') {
-    g.appendChild(el('text', {
-      x: cx,
-      y: cy,
-      class: 'svg-text-line',
-      fill: defaultColor,
-      'font-size': '16',
-    }, [']']));
-    return g;
-  }
-
-  const rich = formatInlineLatex(tok.text, tok);
-  const effColor = tok.color ? colorToCss(tok.color) : (tok.unpronounced ? '#94a3b8' : defaultColor);
-
-  if (rich.isGapOnly) {
-    g.appendChild(el('line', {
-      x1: cx - 11,
-      y1: cy + 5,
-      x2: cx + 11,
-      y2: cy + 5,
-      stroke: effColor,
-      'stroke-width': '1.4',
-    }));
-    return g;
-  }
-
+function createTextElement(tok, rich, effColor) {
   const txt = el('text', {
-    x: cx,
-    y: cy,
+    x: 0,
+    y: 0,
     class: 'svg-text-line',
     fill: effColor,
     'font-weight': rich.bold ? '700' : '400',
@@ -242,47 +201,47 @@ function renderFormattedToken(tok, cx, cy, defaultColor) {
       'text-decoration': seg.overbar ? 'overline' : undefined,
     }, [seg.text]));
   }
-  g.appendChild(txt);
-
-  if (rich.strike) {
-    const halfW = Math.max(9, (rich.approxWidth - 8) / 2);
-    g.appendChild(el('line', {
-      x1: cx - halfW,
-      y1: cy,
-      x2: cx + halfW,
-      y2: cy,
-      stroke: effColor,
-      'stroke-width': '1.25',
-    }));
-  }
-  return g;
+  return txt;
 }
 
-function measureTokenWidth(tok) {
-  if (tok.kind === 'lb-open') {
-    const subRich = formatInlineLatex(tok.text || 'XP');
-    return Math.max(18, 9 + subRich.approxWidth * 0.72);
+function createLbOpenElement(tok, defaultColor) {
+  const subRich = formatInlineLatex(tok.text || 'XP');
+  const txt = el('text', {
+    x: 0,
+    y: 0,
+    class: 'svg-text-line',
+    fill: defaultColor,
+  });
+  txt.appendChild(el('tspan', { 'font-size': '16' }, ['[']));
+  for (const seg of subRich.segments) {
+    txt.appendChild(el('tspan', {
+      'font-size': '10.5',
+      'baseline-shift': '-4',
+      'text-decoration': seg.overbar ? 'overline' : undefined,
+    }, [seg.text]));
   }
-  if (tok.kind === 'lb-close') return 11;
-  if (!(tok.text || '').trim()) return 22;
-  return formatInlineLatex(tok.text, tok).approxWidth;
+  return txt;
 }
 
 function getAnchorPoint(box, anchor = 'south', xShift = 0, yShift = 0) {
-  let x = box.cx;
+  // Match ling-200b.cls \tkn node box: \hspace*{-0.5ex} shifts visual text left relative to node box
+  const aLeft = box.tknLeft != null ? box.tknLeft : box.left;
+  const aRight = box.tknRight != null ? box.tknRight : box.right;
+  const aCx = (aLeft + aRight) / 2;
+  let x = aCx;
   let y = box.bottom;
   switch (anchor) {
-    case 'north': x = box.cx; y = box.top; break;
-    case 'south': x = box.cx; y = box.bottom; break;
-    case 'west': x = box.left; y = box.cy; break;
-    case 'east': x = box.right; y = box.cy; break;
-    case 'north west': x = box.left; y = box.top; break;
-    case 'north east': x = box.right; y = box.top; break;
-    case 'south west': x = box.left; y = box.bottom; break;
-    case 'south east': x = box.right; y = box.bottom; break;
-    case 'center': x = box.cx; y = box.cy; break;
+    case 'north': x = aCx; y = box.top; break;
+    case 'south': x = aCx; y = box.bottom; break;
+    case 'west': x = aLeft; y = box.cy; break;
+    case 'east': x = aRight; y = box.cy; break;
+    case 'north west': x = aLeft; y = box.top; break;
+    case 'north east': x = aRight; y = box.top; break;
+    case 'south west': x = aLeft; y = box.bottom; break;
+    case 'south east': x = aRight; y = box.bottom; break;
+    case 'center': x = aCx; y = box.cy; break;
   }
-  return { x: x + xShift * 15, y: y - yShift * 1.333 };
+  return { x: x + xShift * EM_PX, y: y - yShift * PT_PX };
 }
 
 /**
@@ -298,6 +257,14 @@ export function renderExampleSvg(svg, state, ui) {
   [lAnnotations, lContent, lConnectors, lCallouts, lOverlay].forEach((l) => {
     if (l) l.innerHTML = '';
   });
+
+  const entries = collectTokens(state);
+  const referencedIds = new Set();
+  (state.connectors || []).forEach((c) => { referencedIds.add(c.fromId); referencedIds.add(c.toId); });
+  (state.annotations || []).forEach((a) => { referencedIds.add(a.startId); referencedIds.add(a.endId); });
+  (state.callouts || []).forEach((cal) => { referencedIds.add(cal.targetId); });
+
+  const selectedSet = new Set(ui.selectedTokenIds || (ui.selectedTokenId ? [ui.selectedTokenId] : []));
 
   const boxes = new Map();
   const rowHeight = 25;
@@ -322,22 +289,126 @@ export function renderExampleSvg(svg, state, ui) {
 
     let prevKind = null;
     toks.forEach((tok) => {
-      const w = measureTokenWidth(tok);
+      const isPrimarySel = ui.selectedTokenId === tok.id;
+      const isMultiSel = selectedSet.has(tok.id);
+      const isSource = ui.connectSourceId === tok.id;
+      const isNode = Boolean(tok.name || referencedIds.has(tok.id));
+
+      const cls = [
+        'svg-token-group',
+        isPrimarySel ? 'selected' : isMultiSel ? 'multi-selected' : '',
+        isSource ? 'connect-source' : '',
+        isNode ? 'is-tkn' : '',
+      ].filter(Boolean).join(' ');
+
+      const g = el('g', { class: cls, 'data-token-id': tok.id });
+      const bgRect = el('rect', { class: 'svg-token-bg' });
+      g.appendChild(bgRect);
+      lContent.appendChild(g);
+
+      let measuredW = 11;
+      let rich = null;
+      let txtEl = null;
+
+      if (tok.kind === 'lb-open') {
+        txtEl = createLbOpenElement(tok, '#0f172a');
+        g.appendChild(txtEl);
+        const subRich = formatInlineLatex(tok.text || 'XP');
+        const fallbackW = Math.max(14, 6 + subRich.approxWidth * 0.72);
+        measuredW = (typeof txtEl.getComputedTextLength === 'function' && txtEl.getComputedTextLength() > 0)
+          ? txtEl.getComputedTextLength()
+          : fallbackW;
+      } else if (tok.kind === 'lb-close') {
+        txtEl = el('text', {
+          x: 0, y: 0, class: 'svg-text-line', fill: '#0f172a', 'font-size': '16',
+        }, [']']);
+        g.appendChild(txtEl);
+        measuredW = (typeof txtEl.getComputedTextLength === 'function' && txtEl.getComputedTextLength() > 0)
+          ? txtEl.getComputedTextLength()
+          : 7;
+      } else {
+        rich = formatInlineLatex(tok.text, tok);
+        const effColor = tok.color ? colorToCss(tok.color) : (tok.unpronounced ? '#94a3b8' : '#0f172a');
+        if (rich.isGapOnly) {
+          measuredW = rich.approxWidth;
+        } else {
+          txtEl = createTextElement(tok, rich, effColor);
+          g.appendChild(txtEl);
+          measuredW = (typeof txtEl.getComputedTextLength === 'function' && txtEl.getComputedTextLength() > 0)
+            ? txtEl.getComputedTextLength()
+            : rich.approxWidth;
+        }
+      }
+
       const gap = prevKind === null
         ? 0
         : (prevKind === 'lb-open' || tok.kind === 'lb-close')
           ? 2
-          : 8;
+          : (isNode ? 8 : 6);
       xPos += gap;
       const left = xPos;
-      const right = xPos + w;
+      const right = xPos + measuredW;
+      const cx = (left + right) / 2;
+      const cy = cursorY + rowHeight / 2;
+
+      // Position background rect and visual glyph
+      bgRect.setAttribute('x', String(left - 2));
+      bgRect.setAttribute('y', String(cursorY - 1));
+      bgRect.setAttribute('width', String(measuredW + 4));
+      bgRect.setAttribute('height', String(rowHeight + 2));
+
+      if (txtEl) {
+        txtEl.setAttribute('x', String(cx));
+        txtEl.setAttribute('y', String(cy));
+      } else if (rich && rich.isGapOnly) {
+        const effColor = tok.color ? colorToCss(tok.color) : (tok.unpronounced ? '#94a3b8' : '#0f172a');
+        g.appendChild(el('line', {
+          x1: left,
+          y1: cy + 5,
+          x2: left + rich.ruleWidth,
+          y2: cy + 5,
+          stroke: effColor,
+          'stroke-width': '1.4',
+        }));
+      }
+
+      if (rich && rich.strike) {
+        const effColor = tok.color ? colorToCss(tok.color) : (tok.unpronounced ? '#94a3b8' : '#0f172a');
+        g.appendChild(el('line', {
+          x1: left,
+          y1: cy,
+          x2: right,
+          y2: cy,
+          stroke: effColor,
+          'stroke-width': '1.25',
+        }));
+      }
+
+      if (ui.showNodeBadges && tok.name) {
+        g.appendChild(el('text', {
+          x: cx,
+          y: cursorY - 5,
+          'text-anchor': 'middle',
+          'font-family': 'var(--font-mono)',
+          'font-size': '9.5',
+          fill: '#7c3aed',
+        }, [tok.name]));
+      }
+
+      // Match ling-200b.cls \tkn: \node[inner xsep=0pt]{\hspace*{-0.5ex}#2}
+      // so node.west is 0.5ex right of visual left edge and node.east is at right edge.
+      const tknLeft = isNode ? Math.min(right - 2, left + 0.5 * EX_PX) : left;
+      const tknRight = right;
+
       boxes.set(tok.id, {
         left,
         right,
+        tknLeft,
+        tknRight,
         top: cursorY,
         bottom: cursorY + rowHeight,
-        cx: (left + right) / 2,
-        cy: cursorY + rowHeight / 2,
+        cx,
+        cy,
         token: tok,
       });
       xPos = right;
@@ -348,54 +419,6 @@ export function renderExampleSvg(svg, state, ui) {
     cursorY += rowHeight + 12 + extraPx;
   });
 
-  const entries = collectTokens(state);
-  const referencedIds = new Set();
-  (state.connectors || []).forEach((c) => { referencedIds.add(c.fromId); referencedIds.add(c.toId); });
-  (state.annotations || []).forEach((a) => { referencedIds.add(a.startId); referencedIds.add(a.endId); });
-  (state.callouts || []).forEach((cal) => { referencedIds.add(cal.targetId); });
-
-  const selectedSet = new Set(ui.selectedTokenIds || (ui.selectedTokenId ? [ui.selectedTokenId] : []));
-
-  for (const { token } of entries) {
-    const box = boxes.get(token.id);
-    if (!box) continue;
-    const isPrimarySel = ui.selectedTokenId === token.id;
-    const isMultiSel = selectedSet.has(token.id);
-    const isSource = ui.connectSourceId === token.id;
-    const isNode = Boolean(token.name || referencedIds.has(token.id));
-
-    const cls = [
-      'svg-token-group',
-      isPrimarySel ? 'selected' : isMultiSel ? 'multi-selected' : '',
-      isSource ? 'connect-source' : '',
-      isNode ? 'is-tkn' : '',
-    ].filter(Boolean).join(' ');
-
-    const g = el('g', { class: cls, 'data-token-id': token.id });
-    g.appendChild(el('rect', {
-      x: box.left - 2,
-      y: box.top - 1,
-      width: (box.right - box.left) + 4,
-      height: (box.bottom - box.top) + 2,
-      class: 'svg-token-bg',
-    }));
-
-    g.appendChild(renderFormattedToken(token, box.cx, box.cy, '#0f172a'));
-
-    if (ui.showNodeBadges && token.name) {
-      g.appendChild(el('text', {
-        x: box.cx,
-        y: box.top - 5,
-        'text-anchor': 'middle',
-        'font-family': 'var(--font-mono)',
-        'font-size': '9.5',
-        fill: '#7c3aed',
-      }, [token.name]));
-    }
-
-    lContent.appendChild(g);
-  }
-
   // Span Annotations (with automatic overlap stacking so multiple underlines/braces never collide)
   const tokOrder = new Map();
   entries.forEach((e, idx) => tokOrder.set(e.token.id, idx));
@@ -405,8 +428,8 @@ export function renderExampleSvg(svg, state, ui) {
     const b1 = boxes.get(ann.startId);
     const b2 = boxes.get(ann.endId) || b1;
     if (!b1 || !b2) return;
-    const xL = Math.min(b1.left, b2.left) - 2;
-    const xR = Math.max(b1.right, b2.right) + 2;
+    const xL = Math.min(b1.tknLeft ?? b1.left, b2.tknLeft ?? b2.left);
+    const xR = Math.max(b1.tknRight ?? b1.right, b2.tknRight ?? b2.right);
     const topY = Math.min(b1.top, b2.top);
     const botY = Math.max(b1.bottom, b2.bottom);
     const isBelow = (ann.kind === 'focus' || ann.kind === 'underline') ? true : (ann.position || 'below') === 'below';
@@ -424,7 +447,7 @@ export function renderExampleSvg(svg, state, ui) {
       }
       placedSpans[side].push({ lo, hi, track });
     }
-    const extraPx = track * 10 + Number(ann.yOffset || 0) * 7.5;
+    const extraPx = track * (1.35 * EX_PX) + Number(ann.yOffset || 0) * EX_PX;
 
     const ag = el('g', { 'data-annotation-id': ann.id, style: 'cursor:pointer' });
 
@@ -686,8 +709,8 @@ export function renderExampleSvg(svg, state, ui) {
   (state.callouts || []).forEach((cal, idx) => {
     const tb = boxes.get(cal.targetId);
     if (!tb) return;
-    const ox = (cal.offsetX || 0) * 15;
-    const oy = -(cal.offsetY || 0) * 15;
+    const ox = (cal.offsetX || 0) * EM_PX;
+    const oy = -(cal.offsetY || 0) * EM_PX;
     let cx = tb.cx + ox;
     let cy = tb.cy + oy;
     let textAnchor = 'middle';
