@@ -384,7 +384,7 @@ export function renderExampleSvg(svg, state, ui) {
       let txtEl = null;
 
       if (tok.kind === 'lb-open') {
-        txtEl = createLbOpenElement(tok, '#0f172a');
+        txtEl = createLbOpenElement(tok, isMatchBracket ? '#0f766e' : '#0f172a');
         g.appendChild(txtEl);
         const subRich = formatInlineLatex(tok.text || 'XP');
         const fallbackW = Math.max(14, 6 + subRich.approxWidth * 0.72);
@@ -393,7 +393,7 @@ export function renderExampleSvg(svg, state, ui) {
           : fallbackW;
       } else if (tok.kind === 'lb-close') {
         txtEl = el('text', {
-          x: 0, y: 0, class: 'svg-text-line', fill: '#0f172a', 'font-size': '16',
+          x: 0, y: 0, class: 'svg-text-line', fill: isMatchBracket ? '#0f766e' : '#0f172a', 'font-size': '16',
         }, [']']);
         g.appendChild(txtEl);
         measuredW = (typeof txtEl.getComputedTextLength === 'function' && txtEl.getComputedTextLength() > 0)
