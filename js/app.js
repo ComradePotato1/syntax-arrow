@@ -499,7 +499,7 @@ function renderTokenInspector() {
   const styleControls = document.getElementById('tok-style-controls');
 
   if (tok.kind === 'lb-open') {
-    headerTitle.textContent = 'Bracket Label (\\lb{…}{…})';
+    headerTitle.textContent = 'Bracket label';
     textLabel.textContent = 'Category Label';
   } else if (tok.kind === 'lb-close') {
     headerTitle.textContent = 'Closing Bracket (})';
