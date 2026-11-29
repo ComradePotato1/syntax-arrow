@@ -252,6 +252,92 @@ export function cleanupOrphanRefs(state) {
   state.callouts = (state.callouts || []).filter((cal) => validIds.has(cal.targetId));
 }
 
+/**
+ * Finds the matching lb-open or lb-close token ID on the same line, respecting nesting.
+ */
+export function findMatchingBracketId(tokens, tokenId) {
+  if (!tokens || !tokenId) return null;
+  const idx = tokens.findIndex((t) => t.id === tokenId);
+  if (idx === -1) return null;
+  const tok = tokens[idx];
+
+  if (tok.kind === 'lb-open') {
+    let depth = 1;
+    for (let i = idx + 1; i < tokens.length; i++) {
+      if (tokens[i].kind === 'lb-open') depth += 1;
+      else if (tokens[i].kind === 'lb-close') {
+        depth -= 1;
+        if (depth === 0) return tokens[i].id;
+      }
+    }
+  } else if (tok.kind === 'lb-close') {
+    let depth = 1;
+    for (let i = idx - 1; i >= 0; i--) {
+      if (tokens[i].kind === 'lb-close') depth += 1;
+      else if (tokens[i].kind === 'lb-open') {
+        depth -= 1;
+        if (depth === 0) return tokens[i].id;
+      }
+    }
+  }
+  return null;
+}
+
+/**
+ * Deletes the specified tokens and automatically deletes any paired lb-open / lb-close
+ * brackets so no trailing unpaired bracket remains. Returns the next token ID to select.
+ */
+export function removeTokensWithMatchingBrackets(state, tokenIds) {
+  const deleteSet = new Set((tokenIds || []).filter(Boolean));
+  if (deleteSet.size === 0) return null;
+
+  let preferredLineIdx = 0;
+  let preferredColIdx = 0;
+  let foundPreferred = false;
+
+  for (let lIdx = 0; lIdx < state.lines.length; lIdx++) {
+    const toks = state.lines[lIdx].tokens;
+    const toCheck = [...deleteSet];
+    for (const id of toCheck) {
+      const idx = toks.findIndex((t) => t.id === id);
+      if (idx === -1) continue;
+      if (!foundPreferred) {
+        preferredLineIdx = lIdx;
+        preferredColIdx = idx;
+        foundPreferred = true;
+      }
+      const pairId = findMatchingBracketId(toks, id);
+      if (pairId) deleteSet.add(pairId);
+    }
+  }
+
+  for (let lIdx = state.lines.length - 1; lIdx >= 0; lIdx--) {
+    const toks = state.lines[lIdx].tokens;
+    const filtered = toks.filter((t) => !deleteSet.has(t.id));
+    if (filtered.length === 0 && state.lines.length > 1) {
+      state.lines.splice(lIdx, 1);
+      if (lIdx < preferredLineIdx) preferredLineIdx -= 1;
+    } else {
+      state.lines[lIdx].tokens = filtered;
+    }
+  }
+
+  if (state.lines.length === 0) {
+    state.lines.push(makeLine([makeToken('word')]));
+  } else if (state.lines.every((l) => l.tokens.length === 0)) {
+    state.lines[0].tokens.push(makeToken('word'));
+  }
+
+  cleanupOrphanRefs(state);
+
+  const prefLine = state.lines[Math.min(preferredLineIdx, state.lines.length - 1)];
+  if (prefLine && prefLine.tokens.length > 0) {
+    return prefLine.tokens[Math.min(preferredColIdx, prefLine.tokens.length - 1)].id;
+  }
+  const entries = collectTokens(state);
+  return entries[0]?.token.id || null;
+}
+
 export class HistoryManager {
   constructor(limit = 60) {
     this.stack = [];

@@ -1,4 +1,4 @@
-import { colorToCss, collectTokens } from './state.js';
+import { colorToCss, collectTokens, findMatchingBracketId } from './state.js';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 const EM_PX = 15.5; // matches SVG font-size 15.5px (ling-200b 11pt = 10.95pt)
@@ -358,15 +358,18 @@ export function renderExampleSvg(svg, state, ui) {
     }
 
     let prevKind = null;
+    const matchingBracketId = ui.selectedTokenId ? findMatchingBracketId(toks, ui.selectedTokenId) : null;
     toks.forEach((tok) => {
       const isPrimarySel = ui.selectedTokenId === tok.id;
       const isMultiSel = selectedSet.has(tok.id);
+      const isMatchBracket = tok.id === matchingBracketId;
       const isSource = ui.connectSourceId === tok.id;
       const isNode = Boolean(tok.name || referencedIds.has(tok.id));
 
       const cls = [
         'svg-token-group',
         isPrimarySel ? 'selected' : isMultiSel ? 'multi-selected' : '',
+        isMatchBracket ? 'matching-bracket' : '',
         isSource ? 'connect-source' : '',
         isNode ? 'is-tkn' : '',
       ].filter(Boolean).join(' ');

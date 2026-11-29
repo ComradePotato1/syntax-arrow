@@ -1,5 +1,14 @@
 import { buildPreset } from '../js/presets.js';
-import { makeToken, makeLine, makeConnector, makeSpanAnnotation } from '../js/state.js';
+import {
+  makeToken,
+  makeLbOpen,
+  makeLbClose,
+  makeLine,
+  makeConnector,
+  makeSpanAnnotation,
+  findMatchingBracketId,
+  removeTokensWithMatchingBrackets,
+} from '../js/state.js';
 import { generateArrowLatex } from '../js/latex-gen.js';
 import { parseForestAst, flattenForestToArrowState } from '../js/forest-flatten.js';
 import { parseLinedLatexToArrowState } from '../js/latex-import.js';
@@ -172,5 +181,35 @@ const picImported = parseLinedLatexToArrowState(picInput);
 const picReExported = generateArrowLatex(picImported);
 snippets.direct_pic_import = picReExported;
 assert(!picReExported.includes('\\pic') && picReExported.includes('\\draw [mvt] (b.south)'), 'direct_pic_import converts \\pic to manual \\draw');
+
+// 9. Test matching bracket detection & atomic bracket pair removal
+const openTP = makeLbOpen('TP');
+const openDP = makeLbOpen('DP');
+const wCat = makeToken('cat');
+const closeDP = makeLbClose();
+const closeTP = makeLbClose();
+const brState = {
+  judgment: '',
+  belowSkipMode: 'auto',
+  belowSkipCustom: '2.75ex',
+  lines: [makeLine([openTP, openDP, wCat, closeDP, closeTP])],
+  connectors: [],
+  annotations: [],
+  callouts: [],
+};
+assert(findMatchingBracketId(brState.lines[0].tokens, openTP.id) === closeTP.id, 'findMatchingBracketId matches outer lb-open to outer lb-close');
+assert(findMatchingBracketId(brState.lines[0].tokens, closeDP.id) === openDP.id, 'findMatchingBracketId matches inner lb-close to inner lb-open');
+assert(findMatchingBracketId(brState.lines[0].tokens, wCat.id) === null, 'findMatchingBracketId returns null for non-bracket token');
+
+// Deleting outer lb-close also deletes outer lb-open, leaving valid inner DP bracket
+removeTokensWithMatchingBrackets(brState, [closeTP.id]);
+const afterOuterDel = generateArrowLatex(brState);
+snippets.bracket_pair_del = afterOuterDel;
+assert(brState.lines[0].tokens.length === 3 && brState.lines[0].tokens[0].id === openDP.id && brState.lines[0].tokens[2].id === closeDP.id, 'deleting outer lb-close removes both outer brackets');
+assert(afterOuterDel === '\\lb{DP}{cat}', `remaining inner bracket exports cleanly (got: ${afterOuterDel})`);
+
+// Deleting inner lb-open removes inner lb-close too
+removeTokensWithMatchingBrackets(brState, [openDP.id]);
+assert(brState.lines[0].tokens.length === 1 && brState.lines[0].tokens[0].id === wCat.id, 'deleting inner lb-open removes inner lb-close too');
 
 print(JSON.stringify({ passed, failed, snippets }));

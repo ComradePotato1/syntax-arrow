@@ -12,6 +12,7 @@ import {
   findToken,
   tokenSummaryLabel,
   cleanupOrphanRefs,
+  removeTokensWithMatchingBrackets,
   HistoryManager,
 } from './state.js';
 import { buildPreset } from './presets.js';
@@ -352,19 +353,10 @@ function duplicateTokenRelative(refTokenId) {
 }
 
 function deleteSelectedToken() {
-  if (!ui.selectedTokenId) return;
-  const entry = findTokenEntry(state, ui.selectedTokenId);
-  if (!entry) return;
-  const toks = state.lines[entry.lineIdx].tokens;
-  if (toks.length <= 1 && state.lines.length <= 1) return;
-  toks.splice(entry.colIdx, 1);
-  if (toks.length === 0 && state.lines.length > 1) {
-    state.lines.splice(entry.lineIdx, 1);
-  }
-  const entries = collectTokens(state);
-  const nextTok = entries[Math.min(entry.colIdx, entries.length - 1)]?.token || entries[0]?.token || null;
-  setSelection(nextTok ? nextTok.id : null);
-  cleanupOrphanRefs(state);
+  const ids = ui.selectedTokenIds.length ? ui.selectedTokenIds : (ui.selectedTokenId ? [ui.selectedTokenId] : []);
+  if (ids.length === 0) return;
+  const nextId = removeTokensWithMatchingBrackets(state, ids);
+  setSelection(nextId);
   commitState();
 }
 
