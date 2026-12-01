@@ -19,7 +19,7 @@ import { buildPreset } from './presets.js';
 import { generateArrowLatex, analyzeArrowPlacement } from './latex-gen.js';
 import { parseForestAst, flattenForestToArrowState } from './forest-flatten.js';
 import { parseLinedLatexToArrowState } from './latex-import.js';
-import { renderExampleSvg } from './renderer.js';
+import { renderExampleSvg } from './renderer.js?v=20261130c';
 
 const STORAGE_KEY = 'syntaxarrow_autosave_v2';
 const SAVED_EX_KEY = 'syntaxarrow_saved_examples_v1';
@@ -1505,7 +1505,7 @@ function wireEvents() {
     clone.setAttribute('viewBox', `${bounds.minX} ${bounds.minY} ${bounds.width} ${bounds.height}`);
     clone.querySelector('#viewport-group').removeAttribute('transform');
     const style = document.createElementNS('http://www.w3.org/2000/svg', 'style');
-    style.textContent = `.svg-text-line{font-family:"Linux Libertine O","Georgia",serif;font-size:15.5px;text-anchor:middle;dominant-baseline:central}.svg-token-bg{fill:none;stroke:none}.svg-connector-sel,.svg-connector-hit{display:none}`;
+    style.textContent = `.svg-text-line{font-family:"Linux Libertine O","Georgia",serif;font-size:15.5px;text-anchor:middle;dominant-baseline:central}.svg-text-line > tspan{dominant-baseline:central}.svg-token-bg{fill:none;stroke:none}.svg-connector-sel,.svg-connector-hit{display:none}`;
     clone.prepend(style);
     const data = new XMLSerializer().serializeToString(clone);
     const blob = new Blob([data], { type: 'image/svg+xml;charset=utf-8' });

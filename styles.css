@@ -790,6 +790,9 @@ html, body {
   dominant-baseline: central;
   user-select: none;
 }
+.svg-text-line > tspan {
+  dominant-baseline: central;
+}
 .svg-connector-hit {
   fill: none;
   stroke: transparent;

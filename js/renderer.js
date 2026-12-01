@@ -5,6 +5,31 @@ const EM_PX = 15.5; // matches SVG font-size 15.5px (ling-200b 11pt = 10.95pt)
 const EX_PX = EM_PX * 0.432; // matches Libertine/CM ex/em ratio (~4.73pt / 10.95pt)
 const PT_PX = EM_PX / 10.95;
 
+const LATEX_SYMBOLS = {
+  alpha: 'α', beta: 'β', gamma: 'γ', delta: 'δ', epsilon: 'ϵ',
+  varepsilon: 'ε', zeta: 'ζ', eta: 'η', theta: 'θ', vartheta: 'ϑ',
+  iota: 'ι', kappa: 'κ', varkappa: 'ϰ', lambda: 'λ', mu: 'μ', nu: 'ν',
+  xi: 'ξ', omicron: 'ο', pi: 'π', varpi: 'ϖ', rho: 'ρ', varrho: 'ϱ',
+  sigma: 'σ', varsigma: 'ς', tau: 'τ', upsilon: 'υ', phi: 'ϕ',
+  varphi: 'φ', chi: 'χ', psi: 'ψ', omega: 'ω',
+  Alpha: 'Α', Beta: 'Β', Gamma: 'Γ', Delta: 'Δ', Epsilon: 'Ε',
+  Zeta: 'Ζ', Eta: 'Η', Theta: 'Θ', Iota: 'Ι', Kappa: 'Κ', Lambda: 'Λ',
+  Mu: 'Μ', Nu: 'Ν', Xi: 'Ξ', Omicron: 'Ο', Pi: 'Π', Rho: 'Ρ',
+  Sigma: 'Σ', Tau: 'Τ', Upsilon: 'Υ', Phi: 'Φ', Chi: 'Χ', Psi: 'Ψ', Omega: 'Ω',
+  digamma: 'ϝ', Digamma: 'Ϝ', varTheta: 'ϴ',
+  emptyset: '∅', varnothing: '∅', ldots: '…', cdots: '⋯',
+  prime: '′', infty: '∞', times: '×', cdot: '⋅', pm: '±',
+  neq: '≠', ne: '≠', leq: '≤', geq: '≥', in: '∈', notin: '∉',
+  subset: '⊂', subseteq: '⊆', cup: '∪', cap: '∩',
+  forall: '∀', exists: '∃', neg: '¬', land: '∧', lor: '∨',
+  rightarrow: '→', leftarrow: '←', leftrightarrow: '↔',
+  Rightarrow: '⇒', Leftarrow: '⇐', Leftrightarrow: '⇔',
+};
+
+function replaceLatexSymbols(text) {
+  return text.replace(/\\([a-zA-Z]+)/g, (command, name) => LATEX_SYMBOLS[name] ?? command);
+}
+
 function el(tag, attrs = {}, children = []) {
   const node = document.createElementNS(SVG_NS, tag);
   for (const [k, v] of Object.entries(attrs)) {
@@ -65,11 +90,7 @@ function formatInlineLatex(rawText, opts = {}) {
     };
   }
 
-  let s = raw
-    .replace(/\$\\ldots\$|\\ldots/g, '…')
-    .replace(/\$\\emptyset\$|\\emptyset/g, '∅')
-    .replace(/\$\\varphi\$|\\varphi/g, 'φ')
-    .replace(/\$\\lambda\$/g, 'λ')
+  let s = replaceLatexSymbols(raw)
     .replace(/\\ja\b/g, '✓')
     .replace(/\\nej\b/g, '✗')
     .replace(/\\gap/g, '____')
@@ -88,14 +109,14 @@ function formatInlineLatex(rawText, opts = {}) {
     .replace(/\\textbf\{([^}]*)\}/g, '$1');
 
   if (opts.index && opts.index.trim()) {
-    s += `\\ind{${opts.index.trim()}}`;
+    s += `\\ind{${replaceLatexSymbols(opts.index.trim())}}`;
   }
 
   const isTokenSub = Boolean(opts.subscript);
   let subscript = isTokenSub;
 
   function pushFeatSegments(satPrefix, kind, val, inSub) {
-    const up = (val || '').replace(/\$\\varphi\$|\\varphi/g, 'φ').toUpperCase();
+    const up = (val || '').replace(/\$/g, '').replace(/[a-z]/g, (letter) => letter.toUpperCase());
     segments.push({ text: '[', sub: inSub });
     if (kind === 'mf') {
       segments.push({ text: '•', featSym: true, sub: inSub });
@@ -139,7 +160,7 @@ function formatInlineLatex(rawText, opts = {}) {
     }
   }
 
-  const segments = [];
+  let segments = [];
   const tokenRegex = /\\xbar\{([^}]*)\}|\\head\{([^}]*)\}|\\(past|pres)\b|\\tr\{([^}]*)\}|\\ind\{([^}]*)\}|\\textsubscript\{([^{}]*(?:\{[^{}]*\}[^{}]*)*)\}|\\spec\{([^}]*)\}|\\comp\{([^}]*)\}|\\textsc\{([^}]*)\}|\\lb\{([^}]*)\}\{([^}]*)\}|\\(s?)(mf|hf|af|mvf|feature)\{([^}]*)\}|\$([^$]+)\$/g;
   let last = 0;
   let m;
@@ -178,13 +199,22 @@ function formatInlineLatex(rawText, opts = {}) {
     } else if (m[13] !== undefined) {
       pushFeatSegments(m[12], m[13], m[14], isTokenSub);
     } else if (m[15] !== undefined) {
-      const mathM = m[15].match(/^([a-zA-Z]+)_\{?([^}]+)\}?$/);
-      if (mathM) {
-        segments.push({ text: mathM[1], italic: true, sub: isTokenSub });
-        segments.push({ text: mathM[2], sub: true, nestedSub: isTokenSub });
-      } else {
-        segments.push({ text: m[15], sub: isTokenSub });
+      const math = m[15];
+      const scriptRegex = /([_^])(?:\{([^{}]*)\}|([^{}]))/gu;
+      let mathLast = 0;
+      for (const script of math.matchAll(scriptRegex)) {
+        if (script.index > mathLast) {
+          segments.push({ text: math.slice(mathLast, script.index), italic: true, sub: isTokenSub });
+        }
+        segments.push({
+          text: script[2] ?? script[3],
+          sub: script[1] === '_',
+          sup: script[1] === '^',
+          nestedSub: isTokenSub,
+        });
+        mathLast = script.index + script[0].length;
       }
+      if (mathLast < math.length) segments.push({ text: math.slice(mathLast), italic: true, sub: isTokenSub });
     }
     last = tokenRegex.lastIndex;
   }
@@ -192,6 +222,14 @@ function formatInlineLatex(rawText, opts = {}) {
     segments.push({ text: s.slice(last), sub: isTokenSub });
   }
   if (segments.length === 0) segments.push({ text: '', sub: isTokenSub });
+
+  // Small caps can substitute uppercase Greek glyphs even when the text is lowercase.
+  // Keep Greek runs in normal case, including inside feature and small-caps tokens.
+  segments = segments.flatMap((seg) => seg.text.split(/([\p{Script=Greek}]+)/u)
+    .filter((text) => text.length > 0 || seg.text.length === 0)
+    .map((text) => /\p{Script=Greek}/u.test(text)
+      ? { ...seg, text, smallCaps: false, preserveCase: true }
+      : { ...seg, text }));
 
   let approxWidth = 0;
   for (const seg of segments) {
@@ -265,13 +303,23 @@ function createTextElement(tok, rich, effColor) {
     txt.appendChild(el('tspan', {
       'font-size': fontSize,
       'font-style': seg.italic ? 'italic' : undefined,
-      'font-variant': seg.smallCaps ? 'small-caps' : undefined,
+      'font-variant': seg.preserveCase ? 'normal' : seg.smallCaps ? 'small-caps' : undefined,
       'letter-spacing': seg.featSym ? (wholeTokenSub || seg.sub ? '0.9' : '1.1') : undefined,
       'baseline-shift': shift,
       'text-decoration': seg.overbar ? 'overline' : undefined,
     }, [seg.text]));
   }
   return txt;
+}
+
+function inlineLabelSpans(text, fontSize) {
+  return formatInlineLatex(text).segments.map((seg) => el('tspan', {
+    'font-size': seg.sub || seg.sup ? fontSize * 0.73 : fontSize,
+    'font-style': seg.italic ? 'italic' : undefined,
+    'font-variant': seg.preserveCase ? 'normal' : undefined,
+    'baseline-shift': seg.sup ? '5' : seg.sub ? '-4.2' : undefined,
+    'text-decoration': seg.overbar ? 'overline' : undefined,
+  }, [seg.text]));
 }
 
 function createLbOpenElement(tok, defaultColor) {
@@ -286,6 +334,7 @@ function createLbOpenElement(tok, defaultColor) {
   for (const seg of subRich.segments) {
     txt.appendChild(el('tspan', {
       'font-size': '10.5',
+      'font-variant': seg.preserveCase ? 'normal' : undefined,
       'baseline-shift': '-4',
       'text-decoration': seg.overbar ? 'overline' : undefined,
     }, [seg.text]));
@@ -606,7 +655,7 @@ export function renderExampleSvg(svg, state, ui) {
         'font-style': 'italic',
         'font-size': '12.5',
         fill: color,
-      }, [ann.label.trim()]));
+      }, inlineLabelSpans(ann.label.trim(), 12.5)));
     }
     lAnnotations.appendChild(ag);
   });
@@ -784,7 +833,7 @@ export function renderExampleSvg(svg, state, ui) {
         'font-style': c.labelItalic !== false ? 'italic' : 'normal',
         'font-size': '13',
         fill: color,
-      }, [c.label.trim()]));
+      }, inlineLabelSpans(c.label.trim(), 13)));
     }
 
     lConnectors.appendChild(cg);
@@ -817,9 +866,7 @@ export function renderExampleSvg(svg, state, ui) {
       'font-style': rich.italic ? 'italic' : 'normal',
       'font-weight': rich.bold ? '700' : '400',
     });
-    for (const seg of rich.segments) {
-      txt.appendChild(el('tspan', { 'font-size': '13.5' }, [seg.text]));
-    }
+    for (const span of inlineLabelSpans(cal.text || 'note', 13.5)) txt.appendChild(span);
     cg.appendChild(txt);
 
     if (cal.hasArrow !== false) {
