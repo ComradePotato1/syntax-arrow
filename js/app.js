@@ -10,16 +10,17 @@ import {
   collectTokens,
   findTokenEntry,
   findToken,
+  repairMissingTokenIds,
   tokenSummaryLabel,
   cleanupOrphanRefs,
   removeTokensWithMatchingBrackets,
   HistoryManager,
-} from './state.js';
-import { buildPreset } from './presets.js';
-import { generateArrowLatex, analyzeArrowPlacement } from './latex-gen.js';
-import { parseForestAst, flattenForestToArrowState } from './forest-flatten.js';
-import { parseLinedLatexToArrowState } from './latex-import.js';
-import { renderExampleSvg } from './renderer.js?v=20261130e';
+} from './state.js?v=20261201a';
+import { buildPreset } from './presets.js?v=20261201a';
+import { generateArrowLatex, analyzeArrowPlacement } from './latex-gen.js?v=20261201a';
+import { parseForestAst, flattenForestToArrowState } from './forest-flatten.js?v=20261201a';
+import { parseLinedLatexToArrowState } from './latex-import.js?v=20261201a';
+import { renderExampleSvg } from './renderer.js?v=20261201a';
 
 const STORAGE_KEY = 'syntaxarrow_autosave_v2';
 const SAVED_EX_KEY = 'syntaxarrow_saved_examples_v1';
@@ -349,6 +350,7 @@ function duplicateTokenRelative(refTokenId) {
   const copy = makeToken(entry.token.text, { ...entry.token, id: undefined, name: '' });
   toks.splice(entry.colIdx + 1, 0, copy);
   setSelection(copy.id);
+  switchTab('token');
   commitState();
 }
 
@@ -1010,6 +1012,7 @@ function renderSavedExamplesList() {
     loadB.textContent = 'Load';
     loadB.onclick = () => {
       state = entry.data;
+      repairMissingTokenIds(state);
       setSelection(collectTokens(state)[0]?.token.id || null);
       ui.selectedConnectorId = state.connectors[0]?.id || null;
       ui.selectedAnnotationId = state.annotations[0]?.id || null;
@@ -1737,6 +1740,7 @@ async function init() {
   } catch {}
 
   state = loaded || buildPreset('ex9');
+  repairMissingTokenIds(state);
   setSelection(null);
   ui.selectedConnectorId = state.connectors[0]?.id || null;
   ui.selectedAnnotationId = state.annotations[0]?.id || null;

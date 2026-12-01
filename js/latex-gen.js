@@ -1,4 +1,4 @@
-import { collectTokens, hexToTikzRgb } from './state.js';
+import { collectTokens, hexToTikzRgb } from './state.js?v=20261201a';
 
 function formatColorOpt(color) {
   if (!color) return '';

@@ -8,7 +8,9 @@ import {
   makeSpanAnnotation,
   findMatchingBracketId,
   removeTokensWithMatchingBrackets,
-} from '../js/state.js';
+  repairMissingTokenIds,
+  findToken,
+} from '../js/state.js?v=20261201a';
 import { generateArrowLatex } from '../js/latex-gen.js';
 import { parseForestAst, flattenForestToArrowState } from '../js/forest-flatten.js';
 import { parseLinedLatexToArrowState } from '../js/latex-import.js';
@@ -211,5 +213,36 @@ assert(afterOuterDel === '\\lb{DP}{cat}', `remaining inner bracket exports clean
 // Deleting inner lb-open removes inner lb-close too
 removeTokensWithMatchingBrackets(brState, [openDP.id]);
 assert(brState.lines[0].tokens.length === 1 && brState.lines[0].tokens[0].id === wCat.id, 'deleting inner lb-open removes inner lb-close too');
+
+// Duplicated tokens must remain addressable after creation and JSON persistence.
+const original = makeToken('word', { name: 'original', bold: true, subscript: true });
+const duplicates = Array.from({ length: 3 }, () => makeToken(original.text, { ...original, id: undefined, name: '' }));
+const duplicateState = {
+  lines: [makeLine([original, ...duplicates])],
+  connectors: [makeConnector(original.id, duplicates[0].id)],
+  annotations: [],
+  callouts: [],
+};
+assert(new Set([original, ...duplicates].map((token) => token.id)).size === 4 && duplicates.every((token) => Boolean(token.id)), 'duplicates receive distinct nonempty IDs');
+assert(duplicates.every((token) => token.bold && token.subscript && token.name === ''), 'duplicates preserve formatting and clear the TikZ name');
+assert(duplicates.every((token) => findToken(duplicateState, token.id) === token), 'duplicates can be found by their rendered selection IDs');
+const restoredDuplicates = JSON.parse(JSON.stringify(duplicateState));
+assert(duplicates.every((token) => findToken(restoredDuplicates, token.id)?.text === original.text), 'duplicate IDs survive saving and reloading');
+
+const legacyDuplicate = { ...original, id: undefined, name: '' };
+const anotherLegacyDuplicate = { ...original, id: null, name: '' };
+const legacyState = JSON.parse(JSON.stringify({
+  ...duplicateState,
+  lines: [makeLine([original, duplicates[0], legacyDuplicate, anotherLegacyDuplicate])],
+}));
+const preservedConnector = JSON.stringify(legacyState.connectors);
+repairMissingTokenIds(legacyState);
+const repairedTokens = legacyState.lines[0].tokens;
+assert(repairedTokens[0].id === original.id && repairedTokens[1].id === duplicates[0].id && new Set(repairedTokens.map((token) => token.id)).size === 4, 'repair restores unique IDs to previously saved broken duplicates');
+assert(repairedTokens.every((token) => findToken(legacyState, token.id) === token), 'repaired duplicates can be selected by ID');
+assert(JSON.stringify(legacyState.connectors) === preservedConnector && repairedTokens[1].bold && repairedTokens[2].text === original.text, 'repair preserves existing IDs, arrow references, content, and formatting');
+const repairedSnapshot = JSON.stringify(legacyState);
+repairMissingTokenIds(legacyState);
+assert(JSON.stringify(legacyState) === repairedSnapshot, 'repair is stable across repeated loads');
 
 print(JSON.stringify({ passed, failed, snippets }));

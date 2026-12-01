@@ -4,7 +4,7 @@ import {
   makeLbClose,
   makeLine,
   makeConnector,
-} from './state.js';
+} from './state.js?v=20261201a';
 
 export function buildPreset(key) {
   switch (key) {

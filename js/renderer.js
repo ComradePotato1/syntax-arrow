@@ -1,4 +1,4 @@
-import { colorToCss, collectTokens, findMatchingBracketId } from './state.js';
+import { colorToCss, collectTokens, findMatchingBracketId } from './state.js?v=20261201a';
 import { TEXT_METRICS, MATH_METRICS } from './tex-metrics.js?v=20261130d';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';

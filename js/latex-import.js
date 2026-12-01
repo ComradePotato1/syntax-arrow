@@ -7,7 +7,7 @@ import {
   makeSpanAnnotation,
   makeCallout,
   LATEX_COLORS,
-} from './state.js';
+} from './state.js?v=20261201a';
 
 const COLOR_SET = new Set([
   ...LATEX_COLORS.map((c) => c.value).filter(Boolean),

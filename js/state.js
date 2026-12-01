@@ -80,7 +80,6 @@ export function hexToTikzRgb(hex) {
 
 export function makeToken(text = 'word', opts = {}) {
   return {
-    id: genId('tok'),
     kind: 'token', // 'token' | 'lb-open' | 'lb-close'
     name: '', // optional TikZ \tkn{name}{...}; auto-assigned when targeted
     text,
@@ -93,6 +92,7 @@ export function makeToken(text = 'word', opts = {}) {
     color: '',
     index: '', // optional \ind{...}
     ...opts,
+    id: opts.id || genId('tok'),
   };
 }
 
@@ -212,6 +212,19 @@ export function findTokenEntry(state, tokenId) {
 
 export function findToken(state, tokenId) {
   return findTokenEntry(state, tokenId)?.token || null;
+}
+
+export function repairMissingTokenIds(state) {
+  // Older duplicated tokens were saved without an ID and could not be selected.
+  const entries = collectTokens(state);
+  const usedIds = new Set(entries.map(({ token }) => token.id));
+  for (const { token } of entries) {
+    if (token.id) continue;
+    do {
+      token.id = genId('tok');
+    } while (usedIds.has(token.id));
+    usedIds.add(token.id);
+  }
 }
 
 export function tokenSummaryLabel(token) {
