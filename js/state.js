@@ -158,6 +158,7 @@ export function makeSpanAnnotation(startId, endId, opts = {}) {
     endId: endId || startId,
     kind: 'brace', // 'brace' | 'square' | 'box' | 'focus' | 'underline'
     boxStyle: 'dashed', // 'dashed' | 'solid' | 'dotted'
+    roundedCorners: true,
     position: 'below', // 'below' | 'above'
     yOffset: 0, // optional manual extra shift in ex
     color: '',

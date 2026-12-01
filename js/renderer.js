@@ -1,5 +1,6 @@
-import { colorToCss, collectTokens, findMatchingBracketId } from './state.js?v=20261201a';
+import { colorToCss, collectTokens, findMatchingBracketId } from './state.js?v=20261201c';
 import { TEXT_METRICS, MATH_METRICS } from './tex-metrics.js?v=20261130d';
+import { ANNOTATION_PADDING_PT, BOX_VERTICAL_PADDING_PT, BOX_CORNER_RADIUS_PT, highlightBoxShifts, subscriptBoxSpacing } from './annotation-geometry.js';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 const EM_PX = 15.5; // matches SVG font-size 15.5px (ling-200b 11pt = 10.95pt)
@@ -438,6 +439,7 @@ export function renderExampleSvg(svg, state, ui) {
   });
 
   const entries = collectTokens(state);
+  const boxSpacing = subscriptBoxSpacing(entries, state.annotations);
   const referencedIds = new Set();
   (state.connectors || []).forEach((c) => { referencedIds.add(c.fromId); referencedIds.add(c.toId); });
   (state.annotations || []).forEach((a) => { referencedIds.add(a.startId); referencedIds.add(a.endId); });
@@ -538,7 +540,8 @@ export function renderExampleSvg(svg, state, ui) {
       const nodePadding = isNode && isWordToken
         ? Math.max(0, PT_PX - (measuredW - 0.5 * EX_PX)) / 2
         : 0;
-      xPos += gap + nodePadding;
+      const boxSpace = boxSpacing.get(tok.id);
+      xPos += gap + nodePadding + (boxSpace?.before || 0) * PT_PX;
       const left = xPos;
       const right = xPos + measuredW;
       const cx = (left + right) / 2;
@@ -548,12 +551,17 @@ export function renderExampleSvg(svg, state, ui) {
       const baselineY = cursorY + rowHeight / 2 + 0.325 * EM_PX;
       const boxTop = baselineY - 0.65 * EM_PX - 4.2 * PT_PX;
       const boxBottom = baselineY + 4.2 * PT_PX;
+      const boxShifts = highlightBoxShifts(tok);
+      const highlightTop = boxTop - boxShifts.top * PT_PX;
+      const highlightBottom = boxBottom - boxShifts.bottom * PT_PX;
+      const hitTop = isSubTok ? highlightTop + BOX_VERTICAL_PADDING_PT * PT_PX : boxTop - 1;
+      const hitBottom = isSubTok ? highlightBottom - BOX_VERTICAL_PADDING_PT * PT_PX : boxBottom + 1;
 
       // Position background rect and visual glyph
       bgRect.setAttribute('x', String(left - 2));
-      bgRect.setAttribute('y', String(boxTop - 1));
+      bgRect.setAttribute('y', String(hitTop));
       bgRect.setAttribute('width', String(measuredW + 4));
-      bgRect.setAttribute('height', String((boxBottom - boxTop) + 2));
+      bgRect.setAttribute('height', String(hitBottom - hitTop));
 
       if (txtEl) {
         txtEl.setAttribute('transform', `translate(${left} ${baselineY + subOffsetY})`);
@@ -611,19 +619,28 @@ export function renderExampleSvg(svg, state, ui) {
       // so node.west is 0.5ex right of visual left edge and node.east is at right edge.
       const tknLeft = isNode ? left + 0.5 * EX_PX - nodePadding : left;
       const tknRight = isNode ? right + nodePadding : right;
+      const glyphBounds = txtEl?.getBBox?.();
+      const paintedLeft = glyphBounds ? Math.min(left, left + glyphBounds.x) : left;
+      const paintedRight = glyphBounds ? Math.max(right, left + glyphBounds.x + glyphBounds.width) : right;
+      const paintedTop = glyphBounds ? baselineY + subOffsetY + glyphBounds.y : highlightTop + BOX_VERTICAL_PADDING_PT * PT_PX;
+      const paintedBottom = glyphBounds ? paintedTop + glyphBounds.height : highlightBottom - BOX_VERTICAL_PADDING_PT * PT_PX;
 
       boxes.set(tok.id, {
         left,
         right,
+        paintedLeft,
+        paintedRight,
         tknLeft,
         tknRight,
         top: boxTop,
         bottom: boxBottom,
+        highlightTop: Math.min(highlightTop, paintedTop - BOX_VERTICAL_PADDING_PT * PT_PX),
+        highlightBottom: Math.max(highlightBottom, paintedBottom + BOX_VERTICAL_PADDING_PT * PT_PX),
         cx,
         cy: (boxTop + boxBottom) / 2,
         token: tok,
       });
-      xPos = right + nodePadding;
+      xPos = right + nodePadding + (boxSpace?.after || 0) * PT_PX;
       prevKind = tok.kind || 'token';
     });
 
@@ -645,8 +662,11 @@ export function renderExampleSvg(svg, state, ui) {
     const b1 = boxes.get(ann.startId);
     const b2 = boxes.get(ann.endId) || b1;
     if (!b1 || !b2) return;
-    const xL = Math.min(b1.tknLeft ?? b1.left, b2.tknLeft ?? b2.left);
-    const xR = Math.max(b1.tknRight ?? b1.right, b2.tknRight ?? b2.right);
+    const lo = Math.min(tokOrder.get(ann.startId) ?? 0, tokOrder.get(ann.endId) ?? tokOrder.get(ann.startId) ?? 0);
+    const hi = Math.max(tokOrder.get(ann.startId) ?? 0, tokOrder.get(ann.endId) ?? tokOrder.get(ann.startId) ?? 0);
+    const spanBoxes = entries.slice(lo, hi + 1).map(({ token }) => boxes.get(token.id));
+    const xL = Math.min(...spanBoxes.map((box) => box.paintedLeft)) - ANNOTATION_PADDING_PT * PT_PX;
+    const xR = Math.max(...spanBoxes.map((box) => box.paintedRight)) + ANNOTATION_PADDING_PT * PT_PX;
     const topY = Math.min(b1.top, b2.top);
     const botY = Math.max(b1.bottom, b2.bottom);
     const isBelow = (ann.kind === 'focus' || ann.kind === 'underline') ? true : (ann.position || 'below') === 'below';
@@ -657,8 +677,6 @@ export function renderExampleSvg(svg, state, ui) {
     let track = 0;
     if (ann.kind !== 'box') {
       const side = isBelow ? 'below' : 'above';
-      const lo = Math.min(tokOrder.get(ann.startId) ?? 0, tokOrder.get(ann.endId) ?? 0);
-      const hi = Math.max(tokOrder.get(ann.startId) ?? 0, tokOrder.get(ann.endId) ?? 0);
       while (placedSpans[side].some((p) => p.track === track && !(hi < p.lo || lo > p.hi))) {
         track += 1;
       }
@@ -714,16 +732,19 @@ export function renderExampleSvg(svg, state, ui) {
       if (isSel) ag.appendChild(el('path', { d, fill: 'none', stroke: 'rgba(37,99,235,0.28)', 'stroke-width': '6' }));
       ag.appendChild(el('path', { d, fill: 'none', stroke: color, 'stroke-width': '1.4' }));
     } else if (ann.kind === 'box') {
+      const boxTop = Math.min(...spanBoxes.map((box) => box.highlightTop));
+      const boxBottom = Math.max(...spanBoxes.map((box) => box.highlightBottom));
+      const radius = ann.roundedCorners === false ? 0 : BOX_CORNER_RADIUS_PT * PT_PX;
       const bs = ann.boxStyle || 'dashed';
       const dash = bs === 'solid' ? null : bs === 'dotted' ? '2 3' : '5 3';
       if (isSel) {
         ag.appendChild(el('rect', {
-          x: xL, y: topY - 2, width: xR - xL, height: botY - topY + 4, rx: 3,
+          x: xL, y: boxTop, width: xR - xL, height: boxBottom - boxTop, rx: radius,
           fill: 'none', stroke: 'rgba(37,99,235,0.25)', 'stroke-width': '5',
         }));
       }
       ag.appendChild(el('rect', {
-        x: xL, y: topY - 2, width: xR - xL, height: botY - topY + 4, rx: 3,
+        x: xL, y: boxTop, width: xR - xL, height: boxBottom - boxTop, rx: radius,
         fill: 'none', stroke: color, 'stroke-width': '1.35', 'stroke-dasharray': dash,
       }));
     }

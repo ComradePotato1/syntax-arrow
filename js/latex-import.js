@@ -7,7 +7,10 @@ import {
   makeSpanAnnotation,
   makeCallout,
   LATEX_COLORS,
-} from './state.js?v=20261201a';
+} from './state.js?v=20261201c';
+import { SUBSCRIPT_BOX_CLEARANCE_PT } from './annotation-geometry.js';
+
+const BOX_CLEARANCE_LATEX = `\\hspace*{${SUBSCRIPT_BOX_CLEARANCE_PT}pt}`;
 
 const COLOR_SET = new Set([
   ...LATEX_COLORS.map((c) => c.value).filter(Boolean),
@@ -280,7 +283,7 @@ function matchSafeLbClose(lineStr, idx) {
   return { endIdx: idx + m[0].length };
 }
 
-function parseTokensFromSegment(segStr, nameToToken) {
+function parseTokensFromSegment(segStr, nameToToken, hasBoxes = false) {
   const tokens = [];
   let i = 0;
 
@@ -291,6 +294,12 @@ function parseTokensFromSegment(segStr, nameToToken) {
     // 1. \mbox{} spacer emitted at start of line before \tkn
     if (segStr.startsWith('\\mbox{}', i)) {
       i += '\\mbox{}'.length;
+      continue;
+    }
+
+    // Box clearance is reconstructed from the imported box annotations.
+    if (hasBoxes && segStr.startsWith(BOX_CLEARANCE_LATEX, i)) {
+      i += BOX_CLEARANCE_LATEX.length;
       continue;
     }
 
@@ -317,7 +326,7 @@ function parseTokensFromSegment(segStr, nameToToken) {
         const bodyBr = readBalanced(segStr, p2Idx, '{', '}');
         if (bodyBr) {
           tokens.push(makeLbOpen(lblBr.content.trim()));
-          tokens.push(...parseTokensFromSegment(bodyBr.content, nameToToken));
+          tokens.push(...parseTokensFromSegment(bodyBr.content, nameToToken, hasBoxes));
           tokens.push(makeLbClose());
           i = bodyBr.endIdx;
           continue;
@@ -366,6 +375,7 @@ function parseTokensFromSegment(segStr, nameToToken) {
           segStr.startsWith('\\tkn{', i) ||
           segStr.startsWith('\\lb{', i) ||
           segStr.startsWith('\\textsubscript{', i) ||
+          (hasBoxes && segStr.startsWith(BOX_CLEARANCE_LATEX, i)) ||
           matchSafeLbOpen(segStr, i) ||
           matchSafeLbClose(segStr, i)
         ) {
@@ -503,6 +513,8 @@ function parseDrawStyleOpts(optParts) {
       arrowHead = 'o-o';
     } else if (opt.startsWith('rounded corners')) {
       roundedCorners = true;
+    } else if (opt === 'sharp corners') {
+      roundedCorners = false;
     } else if (opt.startsWith('decoration=') || opt.startsWith('decoration =')) {
       if (opt.includes('brace')) hasBrace = true;
       if (opt.includes('mirror')) braceMirror = true;
@@ -585,6 +597,7 @@ export function parseLinedLatexToArrowState(rawInput) {
   }
 
   const nameToToken = new Map();
+  const hasBoxes = tikzBlocks.some((block) => /\brectangle\b/.test(block));
   const rawLines = splitLatexLines(textOnlyBody);
   let globalJudgment = '';
   const lines = rawLines.map((rl, idx) => {
@@ -603,7 +616,7 @@ export function parseLinedLatexToArrowState(rawInput) {
         seg = seg.slice(jBr.endIdx).trim();
       }
     }
-    const toks = parseTokensFromSegment(seg, nameToToken);
+    const toks = parseTokensFromSegment(seg, nameToToken, hasBoxes);
     return makeLine(toks, { judgment: lineJudgment, spaceAfter: rl.spaceAfter });
   });
 
@@ -815,6 +828,7 @@ export function parseLinedLatexToArrowState(rawInput) {
           annotations.push(makeSpanAnnotation(t1.id, t2.id, {
             kind: 'box',
             boxStyle,
+            roundedCorners: style.roundedCorners,
             color: style.color,
           }));
           continue;

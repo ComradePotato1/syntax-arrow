@@ -15,12 +15,12 @@ import {
   cleanupOrphanRefs,
   removeTokensWithMatchingBrackets,
   HistoryManager,
-} from './state.js?v=20261201a';
-import { buildPreset } from './presets.js?v=20261201a';
-import { generateArrowLatex, analyzeArrowPlacement } from './latex-gen.js?v=20261201a';
-import { parseForestAst, flattenForestToArrowState } from './forest-flatten.js?v=20261201a';
-import { parseLinedLatexToArrowState } from './latex-import.js?v=20261201a';
-import { renderExampleSvg } from './renderer.js?v=20261201a';
+} from './state.js?v=20261201c';
+import { buildPreset } from './presets.js?v=20261201c';
+import { generateArrowLatex, analyzeArrowPlacement } from './latex-gen.js?v=20261201c';
+import { parseForestAst, flattenForestToArrowState } from './forest-flatten.js?v=20261201c';
+import { parseLinedLatexToArrowState } from './latex-import.js?v=20261201c';
+import { renderExampleSvg } from './renderer.js?v=20261201c';
 
 const STORAGE_KEY = 'syntaxarrow_autosave_v2';
 const SAVED_EX_KEY = 'syntaxarrow_saved_examples_v1';
@@ -871,6 +871,8 @@ function renderSpansAndCalloutsInspector() {
     const posWrap = document.getElementById('ann-pos-wrap');
     const boxWrap = document.getElementById('ann-box-style-wrap');
     const boxEl = document.getElementById('ann-box-style');
+    const roundedWrap = document.getElementById('ann-box-rounded-wrap');
+    const roundedEl = document.getElementById('ann-box-rounded-chk');
     const lblEl = document.getElementById('ann-label-input');
     const yOffEl = document.getElementById('ann-yoffset-input');
 
@@ -878,13 +880,16 @@ function renderSpansAndCalloutsInspector() {
     pEl.value = ann.position || 'below';
     posWrap.classList.toggle('hidden', ann.kind === 'box' || ann.kind === 'focus' || ann.kind === 'underline');
     boxWrap.classList.toggle('hidden', ann.kind !== 'box');
+    roundedWrap.classList.toggle('hidden', ann.kind !== 'box');
     boxEl.value = ann.boxStyle || 'dashed';
+    roundedEl.checked = ann.roundedCorners !== false;
     lblEl.value = ann.label || '';
     yOffEl.value = ann.yOffset ?? 0;
 
     kEl.onchange = () => { ann.kind = kEl.value; commitState(); };
     pEl.onchange = () => { ann.position = pEl.value; commitState(); };
     boxEl.onchange = () => { ann.boxStyle = boxEl.value; commitState(); };
+    roundedEl.onchange = () => { ann.roundedCorners = roundedEl.checked; commitState(); };
     lblEl.oninput = () => { ann.label = lblEl.value; renderCanvasAndCode(); };
     lblEl.onchange = () => commitState();
     yOffEl.oninput = () => { ann.yOffset = parseFloat(yOffEl.value) || 0; renderCanvasAndCode(); };

@@ -10,7 +10,7 @@ import {
   removeTokensWithMatchingBrackets,
   repairMissingTokenIds,
   findToken,
-} from '../js/state.js?v=20261201a';
+} from '../js/state.js?v=20261201c';
 import { generateArrowLatex } from '../js/latex-gen.js';
 import { parseForestAst, flattenForestToArrowState } from '../js/forest-flatten.js';
 import { parseLinedLatexToArrowState } from '../js/latex-import.js';
@@ -108,7 +108,7 @@ stSpans.annotations.push(
 const spanLatex = generateArrowLatex(stSpans);
 snippets.stacked_spans = spanLatex;
 assert(spanLatex.includes('\\draw [focus, blue]'), 'first focus on track 0');
-assert(spanLatex.includes('[yshift=-2.15ex]'), 'overlapping flat underline staggered to track 1');
+assert(spanLatex.includes('yshift=-2.15ex]'), 'overlapping flat underline staggered to track 1');
 assert(spanLatex.includes('transform canvas={yshift=-3.7ex}'), 'third overlapping focus staggered to track 2');
 
 // 6. Test X-shift fine-tune generation
@@ -244,5 +244,43 @@ assert(JSON.stringify(legacyState.connectors) === preservedConnector && repaired
 const repairedSnapshot = JSON.stringify(legacyState);
 repairMissingTokenIds(legacyState);
 assert(JSON.stringify(legacyState) === repairedSnapshot, 'repair is stable across repeated loads');
+
+const boxedWord = makeToken('word', { name: 'word' });
+const boxedFeature = makeToken('\\mf{case}', { name: 'feature', subscript: true });
+const annotationState = {
+  lines: [makeLine([boxedWord, boxedFeature])],
+  connectors: [], annotations: [
+    makeSpanAnnotation(boxedWord.id, boxedWord.id, { kind: 'box', boxStyle: 'solid' }),
+    makeSpanAnnotation(boxedFeature.id, boxedFeature.id, { kind: 'box', roundedCorners: false }),
+    makeSpanAnnotation(boxedWord.id, boxedFeature.id, { kind: 'underline' }),
+  ], callouts: [],
+};
+const annotationLatex = generateArrowLatex(annotationState);
+snippets.annotation_padding = annotationLatex;
+assert(annotationLatex.includes('xshift={-0.5ex-2pt}') && annotationLatex.includes('xshift=2pt'), 'annotations extend beyond both visible word edges');
+assert(annotationLatex.includes('rounded corners=2pt') && annotationLatex.includes('sharp corners'), 'highlight boxes export rounded and square corner choices');
+assert(annotationLatex.includes('yshift=-4.728pt') && annotationLatex.includes('yshift=-3.5475pt'), 'subscript highlight boxes use smaller vertical bounds');
+const importedBoxes = parseLinedLatexToArrowState(annotationLatex).annotations.filter((annotation) => annotation.kind === 'box');
+assert(importedBoxes.length === 2 && importedBoxes[0].roundedCorners && !importedBoxes[1].roundedCorners, 'highlight box corner choices survive LaTeX re-import');
+assert((annotationLatex.match(/\\hspace\*\{4pt\}/g) || []).length === 2, 'subscript-only boxes reserve 4pt on both outside edges');
+const importedAnnotationState = parseLinedLatexToArrowState(annotationLatex);
+assert(importedAnnotationState.lines[0].tokens.length === 2 && (generateArrowLatex(importedAnnotationState).match(/\\hspace\*\{4pt\}/g) || []).length === 2, 'box clearance survives import without becoming text or accumulating');
+const withoutBoxes = { ...annotationState, annotations: annotationState.annotations.filter((annotation) => annotation.kind !== 'box') };
+assert(!generateArrowLatex(withoutBoxes).includes('\\hspace*'), 'unboxed subscripts retain their original spacing');
+const mixedBox = { ...annotationState, annotations: [makeSpanAnnotation(boxedWord.id, boxedFeature.id, { kind: 'box' })] };
+assert(!generateArrowLatex(mixedBox).includes('\\hspace*'), 'mixed normal and subscript boxes retain their original spacing');
+const secondFeature = makeToken('\\hf{num}', { subscript: true });
+const subscriptSpan = {
+  ...annotationState, lines: [makeLine([boxedFeature, secondFeature])],
+  annotations: [makeSpanAnnotation(boxedFeature.id, secondFeature.id, { kind: 'box' })],
+};
+assert((generateArrowLatex(subscriptSpan).match(/\\hspace\*\{4pt\}/g) || []).length === 2, 'multi-token subscript boxes reserve space only at their outer edges');
+const overlappingBoxes = { ...annotationState, annotations: [annotationState.annotations[1], { ...annotationState.annotations[1], id: 'overlapping' }] };
+assert((generateArrowLatex(overlappingBoxes).match(/\\hspace\*\{4pt\}/g) || []).length === 2, 'overlapping boxes do not multiply clearance');
+const unlinkedNeighbors = { ...annotationState, lines: [makeLine([makeToken('plain'), boxedFeature, makeToken('tail')])], annotations: [annotationState.annotations[1]] };
+const restoredNeighbors = parseLinedLatexToArrowState(generateArrowLatex(unlinkedNeighbors));
+assert(restoredNeighbors.lines[0].tokens.length === 3 && restoredNeighbors.lines[0].tokens[0].text === 'plain', 'box spacing beside unlinked words survives import cleanly');
+const manualSpacing = parseLinedLatexToArrowState('plain\\hspace*{4pt} tail');
+assert(manualSpacing.lines[0].tokens[0].text.includes('\\hspace*{4pt}'), 'manual spacing in examples without boxes is preserved');
 
 print(JSON.stringify({ passed, failed, snippets }));

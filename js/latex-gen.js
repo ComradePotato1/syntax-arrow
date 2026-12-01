@@ -1,4 +1,5 @@
-import { collectTokens, hexToTikzRgb } from './state.js?v=20261201a';
+import { collectTokens, hexToTikzRgb } from './state.js?v=20261201c';
+import { ANNOTATION_PADDING_PT, BOX_CORNER_RADIUS_PT, highlightBoxShifts, subscriptBoxSpacing } from './annotation-geometry.js';
 
 function formatColorOpt(color) {
   if (!color) return '';
@@ -82,6 +83,7 @@ export function analyzeArrowPlacement(state) {
  */
 export function generateArrowLatex(state) {
   const entries = collectTokens(state);
+  const boxSpacing = subscriptBoxSpacing(entries, state.annotations);
   const referencedIds = new Set();
 
   for (const c of state.connectors || []) {
@@ -191,7 +193,10 @@ export function generateArrowLatex(state) {
       ) {
         str += ' ';
       }
+      const boxSpace = boxSpacing.get(tok.id);
+      if (boxSpace?.before) str += `\\hspace*{${boxSpace.before}pt}`;
       str += piece;
+      if (boxSpace?.after) str += `\\hspace*{${boxSpace.after}pt}`;
       prevKind = tok.kind || 'token';
       prevSafeOpen = isSafe;
       atVisualStart = false;
@@ -235,49 +240,59 @@ export function generateArrowLatex(state) {
   }
 
   for (const a of state.annotations || []) {
-    const sName = tokenNameMap.get(a.startId);
-    const eName = tokenNameMap.get(a.endId) || sName;
+    const start = tokOrder.get(a.startId)?.idx;
+    if (start === undefined) continue;
+    const end = tokOrder.get(a.endId)?.idx ?? start;
+    const spanEntries = entries.slice(Math.min(start, end), Math.max(start, end) + 1);
+    const sName = tokenNameMap.get(spanEntries[0].token.id);
+    const eName = tokenNameMap.get(spanEntries.at(-1).token.id) || sName;
     if (!sName || !eName) continue;
     const cOpt = a.color ? `, ${formatColorOpt(a.color)}` : '';
     const isBelow = (a.kind === 'focus' || a.kind === 'underline') ? true : (a.position || 'below') === 'below';
     const track = spanTracks.get(a.id) || 0;
     const extraEx = Number(a.yOffset || 0);
+    const leftX = `xshift={-0.5ex-${ANNOTATION_PADDING_PT}pt}`;
+    const rightX = `xshift=${ANNOTATION_PADDING_PT}pt`;
 
     if (a.kind === 'focus') {
       const totalShift = +(1 + track * 1.35 + extraEx).toFixed(2);
       const yShiftOpt = (track === 0 && extraEx === 0) ? '' : `, transform canvas={yshift=-${totalShift}ex}`;
-      tikzLines.push(`    \\draw [focus${yShiftOpt}${cOpt}] (${sName}.south west) -- (${eName}.south east);`);
+      tikzLines.push(`    \\draw [focus${yShiftOpt}${cOpt}] ([${leftX}]${sName}.south west) -- ([${rightX}]${eName}.south east);`);
     } else if (a.kind === 'underline') {
       const totalShift = +(0.8 + track * 1.35 + extraEx).toFixed(2);
-      tikzLines.push(`    \\draw [semithick${cOpt}] ([yshift=-${totalShift}ex]${sName}.south west) -- ([yshift=-${totalShift}ex]${eName}.south east);`);
+      tikzLines.push(`    \\draw [semithick${cOpt}] ([${leftX}, yshift=-${totalShift}ex]${sName}.south west) -- ([${rightX}, yshift=-${totalShift}ex]${eName}.south east);`);
     } else if (a.kind === 'brace') {
       const shiftAmt = +(track * 1.6 + extraEx).toFixed(2);
       if (isBelow) {
-        const yS = shiftAmt ? `[yshift=-${shiftAmt}ex]` : '';
-        tikzLines.push(`    \\draw [decoration={brace, amplitude=5pt, mirror}, decorate, semithick${cOpt}] (${yS}${sName}.south west) -- (${yS}${eName}.south east);`);
+        const yS = shiftAmt ? `, yshift=-${shiftAmt}ex` : '';
+        tikzLines.push(`    \\draw [decoration={brace, amplitude=5pt, mirror}, decorate, semithick${cOpt}] ([${leftX}${yS}]${sName}.south west) -- ([${rightX}${yS}]${eName}.south east);`);
       } else {
-        const yS = shiftAmt ? `[yshift=${shiftAmt}ex]` : '';
-        tikzLines.push(`    \\draw [decoration={brace, amplitude=5pt}, decorate, semithick${cOpt}] (${yS}${sName}.north west) -- (${yS}${eName}.north east);`);
+        const yS = shiftAmt ? `, yshift=${shiftAmt}ex` : '';
+        tikzLines.push(`    \\draw [decoration={brace, amplitude=5pt}, decorate, semithick${cOpt}] ([${leftX}${yS}]${sName}.north west) -- ([${rightX}${yS}]${eName}.north east);`);
       }
     } else if (a.kind === 'square') {
       const shiftAmt = +(track * 1.6 + extraEx).toFixed(2);
       if (isBelow) {
         const baseY = shiftAmt ? `yshift=-${shiftAmt}ex` : '';
         const tipY = `yshift=${+(0.4 - shiftAmt).toFixed(2)}ex`;
-        const sBase = baseY ? `[${baseY}]${sName}.south west` : `${sName}.south west`;
-        const eBase = baseY ? `[${baseY}]${eName}.south east` : `${eName}.south east`;
-        tikzLines.push(`    \\draw [semithick${cOpt}] ([${tipY}]${sName}.south west) -- (${sBase}) -- (${eBase}) -- ([${tipY}]${eName}.south east);`);
+        const sBase = `[${leftX}${baseY ? `, ${baseY}` : ''}]${sName}.south west`;
+        const eBase = `[${rightX}${baseY ? `, ${baseY}` : ''}]${eName}.south east`;
+        tikzLines.push(`    \\draw [semithick${cOpt}] ([${leftX}, ${tipY}]${sName}.south west) -- (${sBase}) -- (${eBase}) -- ([${rightX}, ${tipY}]${eName}.south east);`);
       } else {
         const baseY = shiftAmt ? `yshift=${shiftAmt}ex` : '';
         const tipY = `yshift=${+(-0.4 + shiftAmt).toFixed(2)}ex`;
-        const sBase = baseY ? `[${baseY}]${sName}.north west` : `${sName}.north west`;
-        const eBase = baseY ? `[${baseY}]${eName}.north east` : `${eName}.north east`;
-        tikzLines.push(`    \\draw [semithick${cOpt}] ([${tipY}]${sName}.north west) -- (${sBase}) -- (${eBase}) -- ([${tipY}]${eName}.north east);`);
+        const sBase = `[${leftX}${baseY ? `, ${baseY}` : ''}]${sName}.north west`;
+        const eBase = `[${rightX}${baseY ? `, ${baseY}` : ''}]${eName}.north east`;
+        tikzLines.push(`    \\draw [semithick${cOpt}] ([${leftX}, ${tipY}]${sName}.north west) -- (${sBase}) -- (${eBase}) -- ([${rightX}, ${tipY}]${eName}.north east);`);
       }
     } else if (a.kind === 'box') {
       const bs = a.boxStyle || 'dashed';
       const pat = bs === 'solid' ? 'semithick' : bs === 'dotted' ? 'dotted, thick' : 'dashed, semithick';
-      tikzLines.push(`    \\draw [${pat}, rounded corners=2pt${cOpt}] (${sName}.south west) rectangle (${eName}.north east);`);
+      const shifts = spanEntries.map(({ token }) => highlightBoxShifts(token));
+      const topShift = +Math.max(...shifts.map((shift) => shift.top)).toFixed(4);
+      const bottomShift = +Math.min(...shifts.map((shift) => shift.bottom)).toFixed(4);
+      const corners = a.roundedCorners === false ? 'sharp corners' : `rounded corners=${BOX_CORNER_RADIUS_PT}pt`;
+      tikzLines.push(`    \\draw [${pat}, ${corners}${cOpt}] ([${leftX}, yshift=${topShift}pt]${sName}.north west) rectangle ([${rightX}, yshift=${bottomShift}pt]${eName}.south east);`);
     }
 
     if (a.label && a.label.trim()) {

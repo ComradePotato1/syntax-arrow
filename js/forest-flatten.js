@@ -7,7 +7,7 @@ import {
   makeConnector,
   makeSpanAnnotation,
   makeCallout,
-} from './state.js?v=20261201a';
+} from './state.js?v=20261201c';
 
 function findRootBracketIndex(src) {
   let braceDepth = 0;
