@@ -19,7 +19,7 @@ import { buildPreset } from './presets.js';
 import { generateArrowLatex, analyzeArrowPlacement } from './latex-gen.js';
 import { parseForestAst, flattenForestToArrowState } from './forest-flatten.js';
 import { parseLinedLatexToArrowState } from './latex-import.js';
-import { renderExampleSvg } from './renderer.js?v=20261130c';
+import { renderExampleSvg } from './renderer.js?v=20261130e';
 
 const STORAGE_KEY = 'syntaxarrow_autosave_v2';
 const SAVED_EX_KEY = 'syntaxarrow_saved_examples_v1';
@@ -1497,7 +1497,7 @@ function wireEvents() {
     e.currentTarget.textContent = collapsed ? '▴' : '▾';
   };
 
-  document.getElementById('export-svg-btn').onclick = () => {
+  document.getElementById('export-svg-btn').onclick = async () => {
     const clone = svg.cloneNode(true);
     clone.querySelector('#svg-bg')?.remove();
     clone.querySelector('#layer-overlay')?.remove();
@@ -1505,7 +1505,29 @@ function wireEvents() {
     clone.setAttribute('viewBox', `${bounds.minX} ${bounds.minY} ${bounds.width} ${bounds.height}`);
     clone.querySelector('#viewport-group').removeAttribute('transform');
     const style = document.createElementNS('http://www.w3.org/2000/svg', 'style');
-    style.textContent = `.svg-text-line{font-family:"Linux Libertine O","Georgia",serif;font-size:15.5px;text-anchor:middle;dominant-baseline:central}.svg-text-line > tspan{dominant-baseline:central}.svg-token-bg{fill:none;stroke:none}.svg-connector-sel,.svg-connector-hit{display:none}`;
+    try {
+      const fontRules = await Promise.all([
+        ['R', 'normal', 400], ['RI', 'italic', 400],
+        ['RB', 'normal', 700], ['RBI', 'italic', 700],
+      ].map(async ([suffix, fontStyle, weight]) => {
+        const url = new URL(`../fonts/LinLibertine_${suffix}.otf`, import.meta.url);
+        const response = await fetch(url);
+        if (!response.ok) throw new Error('Could not load the SVG font.');
+        const bytes = new Uint8Array(await response.arrayBuffer());
+        const binary = Array.from(bytes, (byte) => String.fromCharCode(byte)).join('');
+        return `@font-face{font-family:"SyntaxArrow Libertine";font-style:${fontStyle};font-weight:${weight};src:url(data:font/otf;base64,${btoa(binary)})}`;
+      }));
+      style.textContent = fontRules.join('\n') + `
+        text{font-family:"SyntaxArrow Libertine",serif}
+        .svg-text-line{font-family:"SyntaxArrow Libertine",serif;font-size:15.5px;text-anchor:middle;dominant-baseline:central}
+        .svg-text-line > tspan{dominant-baseline:central}
+        .svg-token-group .svg-text-line,.svg-token-group .svg-text-line > text{dominant-baseline:alphabetic;text-anchor:start}
+        .svg-token-bg{fill:none;stroke:none}
+        .svg-connector-sel,.svg-connector-hit{display:none}`;
+    } catch (error) {
+      alert(`SVG export failed. ${error.message}`);
+      return;
+    }
     clone.prepend(style);
     const data = new XMLSerializer().serializeToString(clone);
     const blob = new Blob([data], { type: 'image/svg+xml;charset=utf-8' });
@@ -1688,7 +1710,13 @@ function wireEvents() {
 }
 
 // ---------- INIT ----------
-function init() {
+async function init() {
+  await Promise.allSettled([
+    document.fonts.load('15.5px "SyntaxArrow Libertine"'),
+    document.fonts.load('italic 15.5px "SyntaxArrow Libertine"'),
+    document.fonts.load('700 15.5px "SyntaxArrow Libertine"'),
+    document.fonts.load('italic 700 15.5px "SyntaxArrow Libertine"'),
+  ]);
   populateColorSelect(document.getElementById('tok-color-select'));
   populateColorSelect(document.getElementById('conn-color-select'));
   populateColorSelect(document.getElementById('ann-color-select'));

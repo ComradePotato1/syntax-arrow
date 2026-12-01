@@ -1,3 +1,27 @@
+@font-face {
+  font-family: "SyntaxArrow Libertine";
+  src: url("fonts/LinLibertine_R.otf") format("opentype");
+  font-weight: 400;
+  font-style: normal;
+}
+@font-face {
+  font-family: "SyntaxArrow Libertine";
+  src: url("fonts/LinLibertine_RI.otf") format("opentype");
+  font-weight: 400;
+  font-style: italic;
+}
+@font-face {
+  font-family: "SyntaxArrow Libertine";
+  src: url("fonts/LinLibertine_RB.otf") format("opentype");
+  font-weight: 700;
+  font-style: normal;
+}
+@font-face {
+  font-family: "SyntaxArrow Libertine";
+  src: url("fonts/LinLibertine_RBI.otf") format("opentype");
+  font-weight: 700;
+  font-style: italic;
+}
 :root {
   --bg: #f8fafc;
   --surface: #ffffff;
@@ -21,7 +45,7 @@
   --shadow-md: 0 6px 20px rgba(15, 23, 42, 0.12);
   --font-sans: "Inter", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   --font-mono: "JetBrains Mono", "Inconsolata", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  --font-tree: "Linux Libertine O", "Libertinus Serif", "Crimson Pro", "Georgia", "Times New Roman", serif;
+  --font-tree: "SyntaxArrow Libertine", "Linux Libertine O", serif;
 }
 
 * { box-sizing: border-box; }
@@ -792,6 +816,11 @@ html, body {
 }
 .svg-text-line > tspan {
   dominant-baseline: central;
+}
+.svg-token-group .svg-text-line,
+.svg-token-group .svg-text-line > text {
+  dominant-baseline: alphabetic;
+  text-anchor: start;
 }
 .svg-connector-hit {
   fill: none;

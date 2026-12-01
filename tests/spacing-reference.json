@@ -1,0 +1,2134 @@
+[
+  {
+    "state": {
+      "lines": [
+        {
+          "tokens": [
+            {
+              "id": "t0",
+              "kind": "token",
+              "text": "i",
+              "name": "n0"
+            },
+            {
+              "id": "t1",
+              "kind": "token",
+              "text": ".",
+              "name": "n1"
+            },
+            {
+              "id": "t2",
+              "kind": "token",
+              "text": "Alpha",
+              "name": "n2"
+            },
+            {
+              "id": "t3",
+              "kind": "token",
+              "text": "beta",
+              "name": "n3"
+            },
+            {
+              "id": "t4",
+              "kind": "token",
+              "text": "gamma",
+              "name": "n4"
+            },
+            {
+              "id": "t5",
+              "kind": "token",
+              "text": "What",
+              "name": "n5"
+            },
+            {
+              "id": "t6",
+              "kind": "token",
+              "text": "did",
+              "name": "n6"
+            },
+            {
+              "id": "t7",
+              "kind": "token",
+              "text": "you",
+              "name": "n7"
+            },
+            {
+              "id": "t8",
+              "kind": "token",
+              "text": "buy",
+              "name": "n8"
+            }
+          ]
+        }
+      ],
+      "connectors": [
+        {
+          "id": "c",
+          "fromId": "t0",
+          "toId": "t8",
+          "fromAnchor": "south",
+          "toAnchor": "north east",
+          "fromXShift": 0.75,
+          "toXShift": -0.5,
+          "fromYShift": 2,
+          "toYShift": -1,
+          "arrowHead": "->",
+          "dropDepth": 2.5
+        }
+      ],
+      "annotations": [],
+      "callouts": []
+    },
+    "latex": "\\mbox{}\\tkn{n0}{i} \\tkn{n1}{.} \\tkn{n2}{Alpha} \\tkn{n3}{beta} \\tkn{n4}{gamma} \\tkn{n5}{What} \\tkn{n6}{did} \\tkn{n7}{you} \\tkn{n8}{buy}\n%\n\\begin{tikzbracket}\n    \\draw [mvt] ([xshift=0.75em, yshift=2pt]n0.south) -- ++(0, -2.5ex) -| ([xshift=-0.5em, yshift=-1pt]n8.north east);\n\\end{tikzbracket}\n\\vspace{\\BelowArrowSkip}",
+    "native": {
+      "n0": {
+        "west": [
+          -186.11823,
+          -3.5587
+        ],
+        "east": [
+          -185.11823,
+          -3.5587
+        ],
+        "north": [
+          -185.61823,
+          -11.3174
+        ],
+        "south": [
+          -185.61823,
+          4.2
+        ],
+        "base": [
+          -185.61823,
+          -0.0
+        ],
+        "north east": [
+          -185.11823,
+          -11.3174
+        ],
+        "north west": [
+          -186.11823,
+          -11.3174
+        ],
+        "south east": [
+          -185.11823,
+          4.2
+        ],
+        "south west": [
+          -186.11823,
+          4.2
+        ],
+        "center": [
+          -185.61823,
+          -3.5587
+        ]
+      },
+      "n1": {
+        "west": [
+          -179.64325,
+          -3.5587
+        ],
+        "east": [
+          -178.64325,
+          -3.5587
+        ],
+        "north": [
+          -179.14325,
+          -11.3174
+        ],
+        "south": [
+          -179.14325,
+          4.2
+        ],
+        "base": [
+          -179.14325,
+          -0.0
+        ],
+        "north east": [
+          -178.64325,
+          -11.3174
+        ],
+        "north west": [
+          -179.64325,
+          -11.3174
+        ],
+        "south east": [
+          -178.64325,
+          4.2
+        ],
+        "south west": [
+          -179.64325,
+          4.2
+        ],
+        "center": [
+          -179.14325,
+          -3.5587
+        ]
+      },
+      "n2": {
+        "west": [
+          -173.16827,
+          -3.5587
+        ],
+        "east": [
+          -148.43774,
+          -3.5587
+        ],
+        "north": [
+          -160.80301,
+          -11.3174
+        ],
+        "south": [
+          -160.80301,
+          4.2
+        ],
+        "base": [
+          -160.80301,
+          -0.0
+        ],
+        "north east": [
+          -148.43774,
+          -11.3174
+        ],
+        "north west": [
+          -173.16827,
+          -11.3174
+        ],
+        "south east": [
+          -148.43774,
+          4.2
+        ],
+        "south west": [
+          -173.16827,
+          4.2
+        ],
+        "center": [
+          -160.80301,
+          -3.5587
+        ]
+      },
+      "n3": {
+        "west": [
+          -142.96277,
+          -3.5587
+        ],
+        "east": [
+          -126.44473,
+          -3.5587
+        ],
+        "north": [
+          -134.70375,
+          -11.3174
+        ],
+        "south": [
+          -134.70375,
+          4.2
+        ],
+        "base": [
+          -134.70375,
+          -0.0
+        ],
+        "north east": [
+          -126.44473,
+          -11.3174
+        ],
+        "north west": [
+          -142.96277,
+          -11.3174
+        ],
+        "south east": [
+          -126.44473,
+          4.2
+        ],
+        "south west": [
+          -142.96277,
+          4.2
+        ],
+        "center": [
+          -134.70375,
+          -3.5587
+        ]
+      },
+      "n4": {
+        "west": [
+          -120.96976,
+          -3.5587
+        ],
+        "east": [
+          -90.5343,
+          -3.5587
+        ],
+        "north": [
+          -105.75203,
+          -11.3174
+        ],
+        "south": [
+          -105.75203,
+          4.2
+        ],
+        "base": [
+          -105.75203,
+          -0.0
+        ],
+        "north east": [
+          -90.5343,
+          -11.3174
+        ],
+        "north west": [
+          -120.96976,
+          -11.3174
+        ],
+        "south east": [
+          -90.5343,
+          4.2
+        ],
+        "south west": [
+          -120.96976,
+          4.2
+        ],
+        "center": [
+          -105.75203,
+          -3.5587
+        ]
+      },
+      "n5": {
+        "west": [
+          -85.05933,
+          -3.5587
+        ],
+        "east": [
+          -62.63925,
+          -3.5587
+        ],
+        "north": [
+          -73.84929,
+          -11.3174
+        ],
+        "south": [
+          -73.84929,
+          4.2
+        ],
+        "base": [
+          -73.84929,
+          -0.0
+        ],
+        "north east": [
+          -62.63925,
+          -11.3174
+        ],
+        "north west": [
+          -85.05933,
+          -11.3174
+        ],
+        "south east": [
+          -62.63925,
+          4.2
+        ],
+        "south west": [
+          -85.05933,
+          4.2
+        ],
+        "center": [
+          -73.84929,
+          -3.5587
+        ]
+      },
+      "n6": {
+        "west": [
+          -57.16428,
+          -3.5587
+        ],
+        "east": [
+          -45.46426,
+          -3.5587
+        ],
+        "north": [
+          -51.31427,
+          -11.3174
+        ],
+        "south": [
+          -51.31427,
+          4.2
+        ],
+        "base": [
+          -51.31427,
+          -0.0
+        ],
+        "north east": [
+          -45.46426,
+          -11.3174
+        ],
+        "north west": [
+          -57.16428,
+          -11.3174
+        ],
+        "south east": [
+          -45.46426,
+          4.2
+        ],
+        "south west": [
+          -57.16428,
+          4.2
+        ],
+        "center": [
+          -51.31427,
+          -3.5587
+        ]
+      },
+      "n7": {
+        "west": [
+          -39.98929,
+          -3.5587
+        ],
+        "east": [
+          -25.45322,
+          -3.5587
+        ],
+        "north": [
+          -32.72125,
+          -11.3174
+        ],
+        "south": [
+          -32.72125,
+          4.2
+        ],
+        "base": [
+          -32.72125,
+          -0.0
+        ],
+        "north east": [
+          -25.45322,
+          -11.3174
+        ],
+        "north west": [
+          -39.98929,
+          -11.3174
+        ],
+        "south east": [
+          -25.45322,
+          4.2
+        ],
+        "south west": [
+          -39.98929,
+          4.2
+        ],
+        "center": [
+          -32.72125,
+          -3.5587
+        ]
+      },
+      "n8": {
+        "west": [
+          -19.97824,
+          -3.5587
+        ],
+        "east": [
+          -5.47498,
+          -3.5587
+        ],
+        "north": [
+          -12.72661,
+          -11.3174
+        ],
+        "south": [
+          -12.72661,
+          4.2
+        ],
+        "base": [
+          -12.72661,
+          -0.0
+        ],
+        "north east": [
+          -5.47498,
+          -11.3174
+        ],
+        "north west": [
+          -19.97824,
+          -11.3174
+        ],
+        "south east": [
+          -5.47498,
+          4.2
+        ],
+        "south west": [
+          -19.97824,
+          4.2
+        ],
+        "center": [
+          -12.72661,
+          -3.5587
+        ]
+      }
+    }
+  },
+  {
+    "state": {
+      "lines": [
+        {
+          "tokens": [
+            {
+              "id": "t0",
+              "kind": "token",
+              "text": "probe",
+              "bold": true,
+              "name": "n0"
+            },
+            {
+              "id": "t1",
+              "kind": "token",
+              "text": "movement",
+              "italic": true,
+              "name": "n1"
+            },
+            {
+              "id": "t2",
+              "kind": "token",
+              "text": "Case",
+              "smallCaps": true,
+              "name": "n2"
+            },
+            {
+              "id": "t3",
+              "kind": "token",
+              "text": "mixed",
+              "bold": true,
+              "italic": true,
+              "name": "n3"
+            }
+          ]
+        }
+      ],
+      "connectors": [
+        {
+          "id": "c",
+          "fromId": "t0",
+          "toId": "t3",
+          "fromAnchor": "south",
+          "toAnchor": "north east",
+          "fromXShift": 0.75,
+          "toXShift": -0.5,
+          "fromYShift": 2,
+          "toYShift": -1,
+          "arrowHead": "->",
+          "dropDepth": 2.5
+        }
+      ],
+      "annotations": [],
+      "callouts": []
+    },
+    "latex": "\\mbox{}\\tkn{n0}{\\primary{probe}} \\tkn{n1}{\\secondary{movement}} \\tkn{n2}{\\textsc{Case}} \\tkn{n3}{\\secondary{\\primary{mixed}}}\n%\n\\begin{tikzbracket}\n    \\draw [mvt] ([xshift=0.75em, yshift=2pt]n0.south) -- ++(0, -2.5ex) -| ([xshift=-0.5em, yshift=-1pt]n3.north east);\n\\end{tikzbracket}\n\\vspace{\\BelowArrowSkip}",
+    "native": {
+      "n0": {
+        "west": [
+          -139.30551,
+          -3.5587
+        ],
+        "east": [
+          -113.26102,
+          -3.5587
+        ],
+        "north": [
+          -126.28326,
+          -11.3174
+        ],
+        "south": [
+          -126.28326,
+          4.2
+        ],
+        "base": [
+          -126.28326,
+          -0.0
+        ],
+        "north east": [
+          -113.26102,
+          -11.3174
+        ],
+        "north west": [
+          -139.30551,
+          -11.3174
+        ],
+        "south east": [
+          -113.26102,
+          4.2
+        ],
+        "south west": [
+          -139.30551,
+          4.2
+        ],
+        "center": [
+          -126.28326,
+          -3.5587
+        ]
+      },
+      "n1": {
+        "west": [
+          -107.78604,
+          -3.5587
+        ],
+        "east": [
+          -64.65408,
+          -3.5587
+        ],
+        "north": [
+          -86.22006,
+          -11.3174
+        ],
+        "south": [
+          -86.22006,
+          4.2
+        ],
+        "base": [
+          -86.22006,
+          -0.0
+        ],
+        "north east": [
+          -64.65408,
+          -11.3174
+        ],
+        "north west": [
+          -107.78604,
+          -11.3174
+        ],
+        "south east": [
+          -64.65408,
+          4.2
+        ],
+        "south west": [
+          -107.78604,
+          4.2
+        ],
+        "center": [
+          -86.22006,
+          -3.5587
+        ]
+      },
+      "n2": {
+        "west": [
+          -59.17911,
+          -3.5587
+        ],
+        "east": [
+          -38.6315,
+          -3.5587
+        ],
+        "north": [
+          -48.9053,
+          -11.3174
+        ],
+        "south": [
+          -48.9053,
+          4.2
+        ],
+        "base": [
+          -48.9053,
+          -0.0
+        ],
+        "north east": [
+          -38.6315,
+          -11.3174
+        ],
+        "north west": [
+          -59.17911,
+          -11.3174
+        ],
+        "south east": [
+          -38.6315,
+          4.2
+        ],
+        "south west": [
+          -59.17911,
+          4.2
+        ],
+        "center": [
+          -48.9053,
+          -3.5587
+        ]
+      },
+      "n3": {
+        "west": [
+          -33.15652,
+          -3.5587
+        ],
+        "east": [
+          -5.47498,
+          -3.5587
+        ],
+        "north": [
+          -19.31575,
+          -11.3174
+        ],
+        "south": [
+          -19.31575,
+          4.2
+        ],
+        "base": [
+          -19.31575,
+          -0.0
+        ],
+        "north east": [
+          -5.47498,
+          -11.3174
+        ],
+        "north west": [
+          -33.15652,
+          -11.3174
+        ],
+        "south east": [
+          -5.47498,
+          4.2
+        ],
+        "south west": [
+          -33.15652,
+          4.2
+        ],
+        "center": [
+          -19.31575,
+          -3.5587
+        ]
+      }
+    }
+  },
+  {
+    "state": {
+      "lines": [
+        {
+          "tokens": [
+            {
+              "id": "t0",
+              "kind": "token",
+              "text": "verb",
+              "name": "n0"
+            },
+            {
+              "id": "t1",
+              "kind": "token",
+              "text": "\\mf{case}",
+              "subscript": true,
+              "name": "n1"
+            },
+            {
+              "id": "t2",
+              "kind": "token",
+              "text": "next",
+              "name": "n2"
+            },
+            {
+              "id": "t3",
+              "kind": "token",
+              "text": "\\hf{$\\varphi$}",
+              "subscript": true,
+              "name": "n3"
+            },
+            {
+              "id": "t4",
+              "kind": "token",
+              "text": "done",
+              "name": "n4"
+            }
+          ]
+        }
+      ],
+      "connectors": [
+        {
+          "id": "c",
+          "fromId": "t0",
+          "toId": "t4",
+          "fromAnchor": "south",
+          "toAnchor": "north east",
+          "fromXShift": 0.75,
+          "toXShift": -0.5,
+          "fromYShift": 2,
+          "toYShift": -1,
+          "arrowHead": "->",
+          "dropDepth": 2.5
+        }
+      ],
+      "annotations": [],
+      "callouts": []
+    },
+    "latex": "\\mbox{}\\tkn{n0}{verb}\\tkn{n1}{\\textsubscript{\\mf{case}}} \\tkn{n2}{next}\\tkn{n3}{\\textsubscript{\\hf{$\\varphi$}}} \\tkn{n4}{done}\n%\n\\begin{tikzbracket}\n    \\draw [mvt] ([xshift=0.75em, yshift=2pt]n0.south) -- ++(0, -2.5ex) -| ([xshift=-0.5em, yshift=-1pt]n4.north east);\n\\end{tikzbracket}\n\\vspace{\\BelowArrowSkip}",
+    "native": {
+      "n0": {
+        "west": [
+          -122.2027,
+          -3.5587
+        ],
+        "east": [
+          -104.83057,
+          -3.5587
+        ],
+        "north": [
+          -113.51663,
+          -11.3174
+        ],
+        "south": [
+          -113.51663,
+          4.2
+        ],
+        "base": [
+          -113.51663,
+          -0.0
+        ],
+        "north east": [
+          -104.83057,
+          -11.3174
+        ],
+        "north west": [
+          -122.2027,
+          -11.3174
+        ],
+        "south east": [
+          -104.83057,
+          4.2
+        ],
+        "south west": [
+          -122.2027,
+          4.2
+        ],
+        "center": [
+          -113.51663,
+          -3.5587
+        ]
+      },
+      "n1": {
+        "west": [
+          -102.09308,
+          -3.5587
+        ],
+        "east": [
+          -74.62967,
+          -3.5587
+        ],
+        "north": [
+          -88.36137,
+          -11.3174
+        ],
+        "south": [
+          -88.36137,
+          4.2
+        ],
+        "base": [
+          -88.36137,
+          -0.0
+        ],
+        "north east": [
+          -74.62967,
+          -11.3174
+        ],
+        "north west": [
+          -102.09308,
+          -11.3174
+        ],
+        "south east": [
+          -74.62967,
+          4.2
+        ],
+        "south west": [
+          -102.09308,
+          4.2
+        ],
+        "center": [
+          -88.36137,
+          -3.5587
+        ]
+      },
+      "n2": {
+        "west": [
+          -69.1547,
+          -3.5587
+        ],
+        "east": [
+          -51.92493,
+          -3.5587
+        ],
+        "north": [
+          -60.53981,
+          -11.3174
+        ],
+        "south": [
+          -60.53981,
+          4.2
+        ],
+        "base": [
+          -60.53981,
+          -0.0
+        ],
+        "north east": [
+          -51.92493,
+          -11.3174
+        ],
+        "north west": [
+          -69.1547,
+          -11.3174
+        ],
+        "south east": [
+          -51.92493,
+          4.2
+        ],
+        "south west": [
+          -69.1547,
+          4.2
+        ],
+        "center": [
+          -60.53981,
+          -3.5587
+        ]
+      },
+      "n3": {
+        "west": [
+          -49.18744,
+          -3.5587
+        ],
+        "east": [
+          -30.49017,
+          -3.5587
+        ],
+        "north": [
+          -39.8388,
+          -11.3174
+        ],
+        "south": [
+          -39.8388,
+          4.2
+        ],
+        "base": [
+          -39.8388,
+          -0.0
+        ],
+        "north east": [
+          -30.49017,
+          -11.3174
+        ],
+        "north west": [
+          -49.18744,
+          -11.3174
+        ],
+        "south east": [
+          -30.49017,
+          4.2
+        ],
+        "south west": [
+          -49.18744,
+          4.2
+        ],
+        "center": [
+          -39.8388,
+          -3.5587
+        ]
+      },
+      "n4": {
+        "west": [
+          -25.0152,
+          -3.5587
+        ],
+        "east": [
+          -5.47498,
+          -3.5587
+        ],
+        "north": [
+          -15.24509,
+          -11.3174
+        ],
+        "south": [
+          -15.24509,
+          4.2
+        ],
+        "base": [
+          -15.24509,
+          -0.0
+        ],
+        "north east": [
+          -5.47498,
+          -11.3174
+        ],
+        "north west": [
+          -25.0152,
+          -11.3174
+        ],
+        "south east": [
+          -5.47498,
+          4.2
+        ],
+        "south west": [
+          -25.0152,
+          4.2
+        ],
+        "center": [
+          -15.24509,
+          -3.5587
+        ]
+      }
+    }
+  },
+  {
+    "state": {
+      "lines": [
+        {
+          "tokens": [
+            {
+              "id": "t0",
+              "kind": "token",
+              "text": "\\gap\\ind{1}",
+              "name": "n0"
+            },
+            {
+              "id": "t1",
+              "kind": "token",
+              "text": "word",
+              "index": "i",
+              "name": "n1"
+            },
+            {
+              "id": "t2",
+              "kind": "token",
+              "text": "$\\phi_i$",
+              "name": "n2"
+            },
+            {
+              "id": "t3",
+              "kind": "token",
+              "text": "\\head{T}",
+              "name": "n3"
+            },
+            {
+              "id": "t4",
+              "kind": "token",
+              "text": "\\smf{case}",
+              "subscript": true,
+              "name": "n4"
+            }
+          ]
+        }
+      ],
+      "connectors": [
+        {
+          "id": "c",
+          "fromId": "t0",
+          "toId": "t4",
+          "fromAnchor": "south",
+          "toAnchor": "north east",
+          "fromXShift": 0.75,
+          "toXShift": -0.5,
+          "fromYShift": 2,
+          "toYShift": -1,
+          "arrowHead": "->",
+          "dropDepth": 2.5
+        }
+      ],
+      "annotations": [],
+      "callouts": []
+    },
+    "latex": "\\mbox{}\\tkn{n0}{\\gap\\ind{1}} \\tkn{n1}{word\\ind{i}} \\tkn{n2}{$\\phi_i$} \\tkn{n3}{\\head{T}}\\tkn{n4}{\\textsubscript{\\smf{case}}}\n%\n\\begin{tikzbracket}\n    \\draw [mvt] ([xshift=0.75em, yshift=2pt]n0.south) -- ++(0, -2.5ex) -| ([xshift=-0.5em, yshift=-1pt]n4.north east);\n\\end{tikzbracket}\n\\vspace{\\BelowArrowSkip}",
+    "native": {
+      "n0": {
+        "west": [
+          -126.14471,
+          -3.5587
+        ],
+        "east": [
+          -106.86313,
+          -3.5587
+        ],
+        "north": [
+          -116.50392,
+          -11.3174
+        ],
+        "south": [
+          -116.50392,
+          4.2
+        ],
+        "base": [
+          -116.50392,
+          -0.0
+        ],
+        "north east": [
+          -106.86313,
+          -11.3174
+        ],
+        "north west": [
+          -126.14471,
+          -11.3174
+        ],
+        "south east": [
+          -106.86313,
+          4.2
+        ],
+        "south west": [
+          -126.14471,
+          4.2
+        ],
+        "center": [
+          -116.50392,
+          -3.5587
+        ]
+      },
+      "n1": {
+        "west": [
+          -101.38815,
+          -3.5587
+        ],
+        "east": [
+          -77.39966,
+          -3.5587
+        ],
+        "north": [
+          -89.3939,
+          -11.3174
+        ],
+        "south": [
+          -89.3939,
+          4.2
+        ],
+        "base": [
+          -89.3939,
+          -0.0
+        ],
+        "north east": [
+          -77.39966,
+          -11.3174
+        ],
+        "north west": [
+          -101.38815,
+          -11.3174
+        ],
+        "south east": [
+          -77.39966,
+          4.2
+        ],
+        "south west": [
+          -101.38815,
+          4.2
+        ],
+        "center": [
+          -89.3939,
+          -3.5587
+        ]
+      },
+      "n2": {
+        "west": [
+          -71.92468,
+          -3.5587
+        ],
+        "east": [
+          -64.51443,
+          -3.5587
+        ],
+        "north": [
+          -68.21956,
+          -11.3174
+        ],
+        "south": [
+          -68.21956,
+          4.2
+        ],
+        "base": [
+          -68.21956,
+          -0.0
+        ],
+        "north east": [
+          -64.51443,
+          -11.3174
+        ],
+        "north west": [
+          -71.92468,
+          -11.3174
+        ],
+        "south east": [
+          -64.51443,
+          4.2
+        ],
+        "south west": [
+          -71.92468,
+          4.2
+        ],
+        "center": [
+          -68.21956,
+          -3.5587
+        ]
+      },
+      "n3": {
+        "west": [
+          -59.03946,
+          -3.5587
+        ],
+        "east": [
+          -50.4231,
+          -3.5587
+        ],
+        "north": [
+          -54.73128,
+          -11.3174
+        ],
+        "south": [
+          -54.73128,
+          4.2
+        ],
+        "base": [
+          -54.73128,
+          -0.0
+        ],
+        "north east": [
+          -50.4231,
+          -11.3174
+        ],
+        "north west": [
+          -59.03946,
+          -11.3174
+        ],
+        "south east": [
+          -50.4231,
+          4.2
+        ],
+        "south west": [
+          -59.03946,
+          4.2
+        ],
+        "center": [
+          -54.73128,
+          -3.5587
+        ]
+      },
+      "n4": {
+        "west": [
+          -47.68561,
+          -3.5587
+        ],
+        "east": [
+          -5.47498,
+          -3.5587
+        ],
+        "north": [
+          -26.58029,
+          -11.3174
+        ],
+        "south": [
+          -26.58029,
+          4.2
+        ],
+        "base": [
+          -26.58029,
+          -0.0
+        ],
+        "north east": [
+          -5.47498,
+          -11.3174
+        ],
+        "north west": [
+          -47.68561,
+          -11.3174
+        ],
+        "south east": [
+          -5.47498,
+          4.2
+        ],
+        "south west": [
+          -47.68561,
+          4.2
+        ],
+        "center": [
+          -26.58029,
+          -3.5587
+        ]
+      }
+    }
+  },
+  {
+    "state": {
+      "lines": [
+        {
+          "tokens": [
+            {
+              "id": "t0",
+              "kind": "token",
+              "text": "$\\phi$",
+              "name": "n0"
+            },
+            {
+              "id": "t1",
+              "kind": "token",
+              "text": "$\\Phi$",
+              "name": "n1"
+            },
+            {
+              "id": "t2",
+              "kind": "token",
+              "text": "$\\alpha$",
+              "name": "n2"
+            },
+            {
+              "id": "t3",
+              "kind": "token",
+              "text": "$\\Gamma$",
+              "name": "n3"
+            },
+            {
+              "id": "t4",
+              "kind": "token",
+              "text": "\\gap",
+              "name": "n4"
+            }
+          ]
+        }
+      ],
+      "connectors": [
+        {
+          "id": "c",
+          "fromId": "t0",
+          "toId": "t4",
+          "fromAnchor": "south",
+          "toAnchor": "north east",
+          "fromXShift": 0.75,
+          "toXShift": -0.5,
+          "fromYShift": 2,
+          "toYShift": -1,
+          "arrowHead": "->",
+          "dropDepth": 2.5
+        }
+      ],
+      "annotations": [],
+      "callouts": []
+    },
+    "latex": "\\mbox{}\\tkn{n0}{$\\phi$} \\tkn{n1}{$\\Phi$} \\tkn{n2}{$\\alpha$} \\tkn{n3}{$\\Gamma$} \\tkn{n4}{\\gap}\n%\n\\begin{tikzbracket}\n    \\draw [mvt] ([xshift=0.75em, yshift=2pt]n0.south) -- ++(0, -2.5ex) -| ([xshift=-0.5em, yshift=-1pt]n4.north east);\n\\end{tikzbracket}\n\\vspace{\\BelowArrowSkip}",
+    "native": {
+      "n0": {
+        "west": [
+          -60.1065,
+          -3.5587
+        ],
+        "east": [
+          -55.89624,
+          -3.5587
+        ],
+        "north": [
+          -58.00137,
+          -11.3174
+        ],
+        "south": [
+          -58.00137,
+          4.2
+        ],
+        "base": [
+          -58.00137,
+          -0.0
+        ],
+        "north east": [
+          -55.89624,
+          -11.3174
+        ],
+        "north west": [
+          -60.1065,
+          -11.3174
+        ],
+        "south east": [
+          -55.89624,
+          4.2
+        ],
+        "south west": [
+          -60.1065,
+          4.2
+        ],
+        "center": [
+          -58.00137,
+          -3.5587
+        ]
+      },
+      "n1": {
+        "west": [
+          -50.42126,
+          -3.5587
+        ],
+        "east": [
+          -45.72922,
+          -3.5587
+        ],
+        "north": [
+          -48.07524,
+          -11.3174
+        ],
+        "south": [
+          -48.07524,
+          4.2
+        ],
+        "base": [
+          -48.07524,
+          -0.0
+        ],
+        "north east": [
+          -45.72922,
+          -11.3174
+        ],
+        "north west": [
+          -50.42126,
+          -11.3174
+        ],
+        "south east": [
+          -45.72922,
+          4.2
+        ],
+        "south west": [
+          -50.42126,
+          4.2
+        ],
+        "center": [
+          -48.07524,
+          -3.5587
+        ]
+      },
+      "n2": {
+        "west": [
+          -40.25424,
+          -3.5587
+        ],
+        "east": [
+          -36.07684,
+          -3.5587
+        ],
+        "north": [
+          -38.16554,
+          -11.3174
+        ],
+        "south": [
+          -38.16554,
+          4.2
+        ],
+        "base": [
+          -38.16554,
+          -0.0
+        ],
+        "north east": [
+          -36.07684,
+          -11.3174
+        ],
+        "north west": [
+          -40.25424,
+          -11.3174
+        ],
+        "south east": [
+          -36.07684,
+          4.2
+        ],
+        "south west": [
+          -40.25424,
+          4.2
+        ],
+        "center": [
+          -38.16554,
+          -3.5587
+        ]
+      },
+      "n3": {
+        "west": [
+          -30.60187,
+          -3.5587
+        ],
+        "east": [
+          -26.85153,
+          -3.5587
+        ],
+        "north": [
+          -28.7267,
+          -11.3174
+        ],
+        "south": [
+          -28.7267,
+          4.2
+        ],
+        "base": [
+          -28.7267,
+          -0.0
+        ],
+        "north east": [
+          -26.85153,
+          -11.3174
+        ],
+        "north west": [
+          -30.60187,
+          -11.3174
+        ],
+        "south east": [
+          -26.85153,
+          4.2
+        ],
+        "south west": [
+          -30.60187,
+          4.2
+        ],
+        "center": [
+          -28.7267,
+          -3.5587
+        ]
+      },
+      "n4": {
+        "west": [
+          -21.37656,
+          -3.5587
+        ],
+        "east": [
+          -5.47498,
+          -3.5587
+        ],
+        "north": [
+          -13.42577,
+          -11.3174
+        ],
+        "south": [
+          -13.42577,
+          4.2
+        ],
+        "base": [
+          -13.42577,
+          -0.0
+        ],
+        "north east": [
+          -5.47498,
+          -11.3174
+        ],
+        "north west": [
+          -21.37656,
+          -11.3174
+        ],
+        "south east": [
+          -5.47498,
+          4.2
+        ],
+        "south west": [
+          -21.37656,
+          4.2
+        ],
+        "center": [
+          -13.42577,
+          -3.5587
+        ]
+      }
+    }
+  },
+  {
+    "state": {
+      "lines": [
+        {
+          "tokens": [
+            {
+              "id": "t0",
+              "kind": "token",
+              "text": "first",
+              "name": "n0"
+            },
+            {
+              "id": "t1",
+              "kind": "token",
+              "text": "line",
+              "name": "n1"
+            },
+            {
+              "id": "t2",
+              "kind": "token",
+              "text": "again",
+              "name": "n2"
+            }
+          ],
+          "spaceAfter": "0.6em"
+        },
+        {
+          "tokens": [
+            {
+              "id": "t3",
+              "kind": "token",
+              "text": "second",
+              "name": "n3"
+            },
+            {
+              "id": "t4",
+              "kind": "token",
+              "text": "line",
+              "name": "n4"
+            },
+            {
+              "id": "t5",
+              "kind": "token",
+              "text": "finally",
+              "name": "n5"
+            }
+          ]
+        }
+      ],
+      "connectors": [
+        {
+          "id": "c",
+          "fromId": "t0",
+          "toId": "t5",
+          "fromAnchor": "south",
+          "toAnchor": "north east",
+          "fromXShift": 0.75,
+          "toXShift": -0.5,
+          "fromYShift": 2,
+          "toYShift": -1,
+          "arrowHead": "->",
+          "dropDepth": 2.5
+        }
+      ],
+      "annotations": [],
+      "callouts": []
+    },
+    "latex": "\\mbox{}\\tkn{n0}{first} \\tkn{n1}{line} \\tkn{n2}{again} \\\\[0.6em]\n\\mbox{}\\tkn{n3}{second} \\tkn{n4}{line} \\tkn{n5}{finally}\n%\n\\begin{tikzbracket}\n    \\draw [mvt] ([xshift=0.75em, yshift=2pt]n0.south) -- ++(0, -2.5ex) -| ([xshift=-0.5em, yshift=-1pt]n5.north east);\n\\end{tikzbracket}\n\\vspace{\\BelowArrowSkip}",
+    "native": {
+      "n0": {
+        "west": [
+          -85.48093,
+          -26.24615
+        ],
+        "east": [
+          -69.89365,
+          -26.24615
+        ],
+        "north": [
+          -77.68729,
+          -34.00485
+        ],
+        "south": [
+          -77.68729,
+          -18.48746
+        ],
+        "base": [
+          -77.68729,
+          -22.68745
+        ],
+        "north east": [
+          -69.89365,
+          -34.00485
+        ],
+        "north west": [
+          -85.48093,
+          -34.00485
+        ],
+        "south east": [
+          -69.89365,
+          -18.48746
+        ],
+        "south west": [
+          -85.48093,
+          -18.48746
+        ],
+        "center": [
+          -77.68729,
+          -26.24615
+        ]
+      },
+      "n1": {
+        "west": [
+          -64.41867,
+          -26.24615
+        ],
+        "east": [
+          -50.07968,
+          -26.24615
+        ],
+        "north": [
+          -57.24918,
+          -34.00485
+        ],
+        "south": [
+          -57.24918,
+          -18.48746
+        ],
+        "base": [
+          -57.24918,
+          -22.68745
+        ],
+        "north east": [
+          -50.07968,
+          -34.00485
+        ],
+        "north west": [
+          -64.41867,
+          -34.00485
+        ],
+        "south east": [
+          -50.07968,
+          -18.48746
+        ],
+        "south west": [
+          -64.41867,
+          -18.48746
+        ],
+        "center": [
+          -57.24918,
+          -26.24615
+        ]
+      },
+      "n2": {
+        "west": [
+          -44.6047,
+          -26.24615
+        ],
+        "east": [
+          -22.5679,
+          -26.24615
+        ],
+        "north": [
+          -33.5863,
+          -34.00485
+        ],
+        "south": [
+          -33.5863,
+          -18.48746
+        ],
+        "base": [
+          -33.5863,
+          -22.68745
+        ],
+        "north east": [
+          -22.5679,
+          -34.00485
+        ],
+        "north west": [
+          -44.6047,
+          -34.00485
+        ],
+        "south east": [
+          -22.5679,
+          -18.48746
+        ],
+        "south west": [
+          -44.6047,
+          -18.48746
+        ],
+        "center": [
+          -33.5863,
+          -26.24615
+        ]
+      },
+      "n3": {
+        "west": [
+          -85.48093,
+          -3.5587
+        ],
+        "east": [
+          -56.90698,
+          -3.5587
+        ],
+        "north": [
+          -71.19395,
+          -11.3174
+        ],
+        "south": [
+          -71.19395,
+          4.2
+        ],
+        "base": [
+          -71.19395,
+          -0.0
+        ],
+        "north east": [
+          -56.90698,
+          -11.3174
+        ],
+        "north west": [
+          -85.48093,
+          -11.3174
+        ],
+        "south east": [
+          -56.90698,
+          4.2
+        ],
+        "south west": [
+          -85.48093,
+          4.2
+        ],
+        "center": [
+          -71.19395,
+          -3.5587
+        ]
+      },
+      "n4": {
+        "west": [
+          -51.432,
+          -3.5587
+        ],
+        "east": [
+          -37.09302,
+          -3.5587
+        ],
+        "north": [
+          -44.26251,
+          -11.3174
+        ],
+        "south": [
+          -44.26251,
+          4.2
+        ],
+        "base": [
+          -44.26251,
+          -0.0
+        ],
+        "north east": [
+          -37.09302,
+          -11.3174
+        ],
+        "north west": [
+          -51.432,
+          -11.3174
+        ],
+        "south east": [
+          -37.09302,
+          4.2
+        ],
+        "south west": [
+          -51.432,
+          4.2
+        ],
+        "center": [
+          -44.26251,
+          -3.5587
+        ]
+      },
+      "n5": {
+        "west": [
+          -31.61804,
+          -3.5587
+        ],
+        "east": [
+          -5.47498,
+          -3.5587
+        ],
+        "north": [
+          -18.54651,
+          -11.3174
+        ],
+        "south": [
+          -18.54651,
+          4.2
+        ],
+        "base": [
+          -18.54651,
+          -0.0
+        ],
+        "north east": [
+          -5.47498,
+          -11.3174
+        ],
+        "north west": [
+          -31.61804,
+          -11.3174
+        ],
+        "south east": [
+          -5.47498,
+          4.2
+        ],
+        "south west": [
+          -31.61804,
+          4.2
+        ],
+        "center": [
+          -18.54651,
+          -3.5587
+        ]
+      }
+    }
+  },
+  {
+    "state": {
+      "lines": [
+        {
+          "tokens": [
+            {
+              "id": "t0",
+              "kind": "token",
+              "text": "X",
+              "name": ""
+            },
+            {
+              "id": "t1",
+              "kind": "token",
+              "text": "$\\ldots$",
+              "name": ""
+            },
+            {
+              "id": "t2",
+              "kind": "token",
+              "text": "Y",
+              "name": "n2"
+            },
+            {
+              "id": "t3",
+              "kind": "token",
+              "text": "$\\ldots$",
+              "name": ""
+            },
+            {
+              "id": "t4",
+              "kind": "token",
+              "text": "Z",
+              "name": ""
+            },
+            {
+              "id": "t5",
+              "kind": "token",
+              "text": "$\\ldots$",
+              "name": ""
+            },
+            {
+              "id": "t6",
+              "kind": "token",
+              "text": "\\gap",
+              "name": "n6"
+            }
+          ]
+        }
+      ],
+      "connectors": [
+        {
+          "id": "c",
+          "fromId": "t2",
+          "toId": "t6",
+          "fromAnchor": "south",
+          "toAnchor": "north east",
+          "fromXShift": 0.75,
+          "toXShift": -0.5,
+          "fromYShift": 2,
+          "toYShift": -1,
+          "arrowHead": "->",
+          "dropDepth": 2.5
+        }
+      ],
+      "annotations": [],
+      "callouts": []
+    },
+    "latex": "X $\\ldots$ \\tkn{n2}{Y} $\\ldots$ Z $\\ldots$ \\tkn{n6}{\\gap}\n%\n\\begin{tikzbracket}\n    \\draw [mvt] ([xshift=0.75em, yshift=2pt]n2.south) -- ++(0, -2.5ex) -| ([xshift=-0.5em, yshift=-1pt]n6.north east);\n\\end{tikzbracket}\n\\vspace{\\BelowArrowSkip}",
+    "native": {
+      "n2": {
+        "west": [
+          -68.73451,
+          -3.5587
+        ],
+        "east": [
+          -64.78706,
+          -3.5587
+        ],
+        "north": [
+          -66.76079,
+          -11.3174
+        ],
+        "south": [
+          -66.76079,
+          4.2
+        ],
+        "base": [
+          -66.76079,
+          -0.0
+        ],
+        "north east": [
+          -64.78706,
+          -11.3174
+        ],
+        "north west": [
+          -68.73451,
+          -11.3174
+        ],
+        "south east": [
+          -64.78706,
+          4.2
+        ],
+        "south west": [
+          -68.73451,
+          4.2
+        ],
+        "center": [
+          -66.76079,
+          -3.5587
+        ]
+      },
+      "n6": {
+        "west": [
+          -21.37656,
+          -3.5587
+        ],
+        "east": [
+          -5.47498,
+          -3.5587
+        ],
+        "north": [
+          -13.42577,
+          -11.3174
+        ],
+        "south": [
+          -13.42577,
+          4.2
+        ],
+        "base": [
+          -13.42577,
+          -0.0
+        ],
+        "north east": [
+          -5.47498,
+          -11.3174
+        ],
+        "north west": [
+          -21.37656,
+          -11.3174
+        ],
+        "south east": [
+          -5.47498,
+          4.2
+        ],
+        "south west": [
+          -21.37656,
+          4.2
+        ],
+        "center": [
+          -13.42577,
+          -3.5587
+        ]
+      }
+    }
+  },
+  {
+    "state": {
+      "lines": [
+        {
+          "tokens": [
+            {
+              "id": "t0",
+              "kind": "lb-open",
+              "text": "CP",
+              "name": ""
+            },
+            {
+              "id": "t1",
+              "kind": "token",
+              "text": "word",
+              "name": "n1"
+            },
+            {
+              "id": "t2",
+              "kind": "lb-open",
+              "text": "TP",
+              "name": ""
+            },
+            {
+              "id": "t3",
+              "kind": "token",
+              "text": "verb",
+              "name": "n3"
+            },
+            {
+              "id": "t4",
+              "kind": "lb-close",
+              "text": "}",
+              "name": ""
+            },
+            {
+              "id": "t5",
+              "kind": "lb-close",
+              "text": "}",
+              "name": ""
+            }
+          ]
+        }
+      ],
+      "connectors": [
+        {
+          "id": "c",
+          "fromId": "t1",
+          "toId": "t3",
+          "fromAnchor": "south",
+          "toAnchor": "north east",
+          "fromXShift": 0.75,
+          "toXShift": -0.5,
+          "fromYShift": 2,
+          "toYShift": -1,
+          "arrowHead": "->",
+          "dropDepth": 2.5
+        }
+      ],
+      "annotations": [],
+      "callouts": []
+    },
+    "latex": "$[_\\text{CP}\\,$\\tkn{n1}{word} $[_\\text{TP}\\,$\\tkn{n3}{verb}$\\,]$$\\,]$\n%\n\\begin{tikzbracket}\n    \\draw [mvt] ([xshift=0.75em, yshift=2pt]n1.south) -- ++(0, -2.5ex) -| ([xshift=-0.5em, yshift=-1pt]n3.north east);\n\\end{tikzbracket}\n\\vspace{\\BelowArrowSkip}",
+    "native": {
+      "n1": {
+        "west": [
+          -76.35184,
+          -3.5587
+        ],
+        "east": [
+          -55.56335,
+          -3.5587
+        ],
+        "north": [
+          -65.9576,
+          -11.3174
+        ],
+        "south": [
+          -65.9576,
+          4.2
+        ],
+        "base": [
+          -65.9576,
+          -0.0
+        ],
+        "north east": [
+          -55.56335,
+          -11.3174
+        ],
+        "north west": [
+          -76.35184,
+          -11.3174
+        ],
+        "south east": [
+          -55.56335,
+          4.2
+        ],
+        "south west": [
+          -76.35184,
+          4.2
+        ],
+        "center": [
+          -65.9576,
+          -3.5587
+        ]
+      },
+      "n3": {
+        "west": [
+          -34.60529,
+          -3.5587
+        ],
+        "east": [
+          -17.23315,
+          -3.5587
+        ],
+        "north": [
+          -25.91922,
+          -11.3174
+        ],
+        "south": [
+          -25.91922,
+          4.2
+        ],
+        "base": [
+          -25.91922,
+          -0.0
+        ],
+        "north east": [
+          -17.23315,
+          -11.3174
+        ],
+        "north west": [
+          -34.60529,
+          -11.3174
+        ],
+        "south east": [
+          -17.23315,
+          4.2
+        ],
+        "south west": [
+          -34.60529,
+          4.2
+        ],
+        "center": [
+          -25.91922,
+          -3.5587
+        ]
+      }
+    }
+  }
+]

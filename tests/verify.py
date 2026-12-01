@@ -35,6 +35,12 @@ def main():
             print(" -", f)
         sys.exit(1)
 
+    subprocess.run(
+        ["gjs", "-m", os.path.join(ROOT, "tests", "verify_spacing_gjs.js")],
+        check=True,
+        timeout=20,
+    )
+
     # 2. Boot HTTP server and test static serving + /api/health + /api/compile on every generated snippet
     httpd = ThreadingHTTPServer(("127.0.0.1", 0), app_server.Handler)
     port = httpd.server_address[1]

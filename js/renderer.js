@@ -1,9 +1,13 @@
 import { colorToCss, collectTokens, findMatchingBracketId } from './state.js';
+import { TEXT_METRICS, MATH_METRICS } from './tex-metrics.js?v=20261130d';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 const EM_PX = 15.5; // matches SVG font-size 15.5px (ling-200b 11pt = 10.95pt)
-const EX_PX = EM_PX * 0.432; // matches Libertine/CM ex/em ratio (~4.73pt / 10.95pt)
+const EX_PX = EM_PX * 0.429; // Linux Libertine x-height, as used by ling-200b.cls
 const PT_PX = EM_PX / 10.95;
+const WORD_SPACE_PX = EM_PX * 0.25;
+const SCRIPT_PX = 8 * PT_PX;
+const MATH_THIN_SPACE_PX = 1.62181 * PT_PX;
 
 const LATEX_SYMBOLS = {
   alpha: 'α', beta: 'β', gamma: 'γ', delta: 'δ', epsilon: 'ϵ',
@@ -65,9 +69,9 @@ function formatInlineLatex(rawText, opts = {}) {
     changed = false;
     const stM = raw.match(/^\\st\{([\s\S]*)\}$/);
     if (stM) { strike = true; raw = stM[1].replace(/^\\mbox\{([\s\S]*)\}$/, '$1'); changed = true; continue; }
-    const priM = raw.match(/^\\primary\{([\s\S]*)\}$/);
+    const priM = raw.match(/^\\(?:primary|textbf)\{([\s\S]*)\}$/);
     if (priM) { bold = true; raw = priM[1]; changed = true; continue; }
-    const secM = raw.match(/^\\secondary\{([\s\S]*)\}$/);
+    const secM = raw.match(/^\\(?:secondary|textit)\{([\s\S]*)\}$/);
     if (secM) { italic = true; raw = secM[1]; changed = true; continue; }
     const scM = raw.match(/^\\textsc\{([\s\S]*)\}$/);
     if (scM) { smallCaps = true; raw = scM[1]; changed = true; continue; }
@@ -76,7 +80,7 @@ function formatInlineLatex(rawText, opts = {}) {
   // Handle pure \gap token specially (\rule[-1.25pt]{1.5em}{0.75pt}\, in ling-200b.cls)
   if (raw === '\\gap' && !opts.index) {
     const ruleW = 1.5 * EM_PX;
-    const thinSpace = 0.167 * EM_PX;
+    const thinSpace = EM_PX / 6;
     return {
       isGapOnly: true,
       segments: [],
@@ -93,7 +97,6 @@ function formatInlineLatex(rawText, opts = {}) {
   let s = replaceLatexSymbols(raw)
     .replace(/\\ja\b/g, '✓')
     .replace(/\\nej\b/g, '✗')
-    .replace(/\\gap/g, '____')
     .replace(/\\wh\b/g, 'wh')
     .replace(/\\Wh\b/g, 'Wh')
     .replace(/\\vP\b/g, 'vP')
@@ -116,30 +119,36 @@ function formatInlineLatex(rawText, opts = {}) {
   let subscript = isTokenSub;
 
   function pushFeatSegments(satPrefix, kind, val, inSub) {
-    const up = (val || '').replace(/\$/g, '').replace(/[a-z]/g, (letter) => letter.toUpperCase());
+    const body = (val || '').split(/(\$[^$]*\$)/g).filter(Boolean).map((part) => ({
+      text: part.replace(/\$/g, ''),
+      math: part.startsWith('$'),
+      smallCaps: !part.startsWith('$'),
+      sub: inSub,
+    }));
+    if (satPrefix === 's') segments.push({ text: '\u00a0', satisfied: true });
     segments.push({ text: '[', sub: inSub });
     if (kind === 'mf') {
       segments.push({ text: '•', featSym: true, sub: inSub });
-      segments.push({ text: up, smallCaps: true, sub: inSub });
+      segments.push(...body);
       segments.push({ text: '•', featSym: true, sub: inSub });
     } else if (kind === 'hf') {
       segments.push({ text: '+', featSym: true, sub: inSub });
-      segments.push({ text: up, smallCaps: true, sub: inSub });
+      segments.push(...body);
       segments.push({ text: '+', featSym: true, sub: inSub });
     } else if (kind === 'af') {
       segments.push({ text: '⋆', featSym: true, sub: inSub });
-      segments.push({ text: up, smallCaps: true, sub: inSub });
+      segments.push(...body);
       segments.push({ text: '⋆', featSym: true, sub: inSub });
     } else if (kind === 'mvf') {
       segments.push({ text: '∧', featSym: true, sub: inSub });
-      segments.push({ text: up, smallCaps: true, sub: inSub });
+      segments.push(...body);
       segments.push({ text: '∧', featSym: true, sub: inSub });
     } else {
-      segments.push({ text: up, smallCaps: true, sub: inSub });
+      segments.push(...body);
     }
     segments.push({ text: ']', sub: inSub });
     if (satPrefix === 's') {
-      segments.push({ text: '✓', sub: inSub });
+      segments.push({ text: '✓', satisfied: true });
     }
   }
 
@@ -161,7 +170,7 @@ function formatInlineLatex(rawText, opts = {}) {
   }
 
   let segments = [];
-  const tokenRegex = /\\xbar\{([^}]*)\}|\\head\{([^}]*)\}|\\(past|pres)\b|\\tr\{([^}]*)\}|\\ind\{([^}]*)\}|\\textsubscript\{([^{}]*(?:\{[^{}]*\}[^{}]*)*)\}|\\spec\{([^}]*)\}|\\comp\{([^}]*)\}|\\textsc\{([^}]*)\}|\\lb\{([^}]*)\}\{([^}]*)\}|\\(s?)(mf|hf|af|mvf|feature)\{([^}]*)\}|\$([^$]+)\$/g;
+  const tokenRegex = /\\xbar\{([^}]*)\}|\\head\{([^}]*)\}|\\(past|pres)\b|\\tr\{([^}]*)\}|\\ind\{([^}]*)\}|\\textsubscript\{([^{}]*(?:\{[^{}]*\}[^{}]*)*)\}|\\spec\{([^}]*)\}|\\comp\{([^}]*)\}|\\textsc\{([^}]*)\}|\\lb\{([^}]*)\}\{([^}]*)\}|\\(s?)(mf|hf|af|mvf|feature)\{([^}]*)\}|\$([^$]+)\$|(\\gap)\b/g;
   let last = 0;
   let m;
   while ((m = tokenRegex.exec(s)) !== null) {
@@ -172,7 +181,7 @@ function formatInlineLatex(rawText, opts = {}) {
       segments.push({ text: m[1], overbar: true, sub: isTokenSub });
     } else if (m[2] !== undefined) {
       segments.push({ text: m[2], sub: isTokenSub });
-      segments.push({ text: '0', sup: true, nestedSub: isTokenSub });
+      segments.push({ text: '0', math: true, scriptSpace: true, sup: true, nestedSub: isTokenSub });
     } else if (m[3] === 'past') {
       segments.push({ text: 'Tns', sub: isTokenSub });
       segments.push({ text: 'PAST', sub: true, smallCaps: true, nestedSub: isTokenSub });
@@ -183,7 +192,7 @@ function formatInlineLatex(rawText, opts = {}) {
       segments.push({ text: 't', italic: true, sub: isTokenSub });
       segments.push({ text: m[4], sub: true, nestedSub: isTokenSub });
     } else if (m[5] !== undefined) {
-      segments.push({ text: m[5], sub: true, nestedSub: isTokenSub });
+      segments.push({ text: m[5].replace(/\$/g, ''), math: true, sub: true, scriptSpace: true, nestedSub: isTokenSub });
     } else if (m[6] !== undefined) {
       pushExpandedSub(m[6]);
     } else if (m[7] !== undefined) {
@@ -204,17 +213,21 @@ function formatInlineLatex(rawText, opts = {}) {
       let mathLast = 0;
       for (const script of math.matchAll(scriptRegex)) {
         if (script.index > mathLast) {
-          segments.push({ text: math.slice(mathLast, script.index), italic: true, sub: isTokenSub });
+          segments.push({ text: math.slice(mathLast, script.index), math: true, italic: true, sub: isTokenSub });
         }
         segments.push({
           text: script[2] ?? script[3],
+          math: true,
+          scriptSpace: true,
           sub: script[1] === '_',
           sup: script[1] === '^',
           nestedSub: isTokenSub,
         });
         mathLast = script.index + script[0].length;
       }
-      if (mathLast < math.length) segments.push({ text: math.slice(mathLast), italic: true, sub: isTokenSub });
+      if (mathLast < math.length) segments.push({ text: math.slice(mathLast), math: true, italic: true, sub: isTokenSub });
+    } else if (m[16] !== undefined) {
+      segments.push({ text: '\u00a0', gap: true });
     }
     last = tokenRegex.lastIndex;
   }
@@ -260,10 +273,58 @@ function formatInlineLatex(rawText, opts = {}) {
   };
 }
 
+function setTextMetrics(text, seg, rich, fontSize) {
+  let width = 0;
+  let correction = 0;
+  if (seg.satisfied) {
+    width = 7.37361 * PT_PX;
+  } else if (seg.gap) {
+    width = EM_PX * (1.5 + 1 / 6);
+  } else if (seg.math || seg.featSym) {
+    const sizeIndex = fontSize < 10 ? 2 : fontSize < 13 ? 1 : 0;
+    for (const char of seg.text.replace(/\s/g, '')) {
+      if (!MATH_METRICS[char]) return;
+      width += MATH_METRICS[char][sizeIndex] * PT_PX;
+    }
+  } else {
+    const italic = seg.italic || rich.italic;
+    const bold = rich.bold;
+    const style = bold ? (italic ? 'boldItalic' : 'bold') : (italic ? 'italic' : 'regular');
+    const metrics = TEXT_METRICS[style + ((seg.smallCaps || rich.smallCaps) && !seg.preserveCase ? 'SmallCaps' : '')];
+    const chars = Array.from(seg.text);
+    for (let i = 0; i < chars.length - 1; i++) {
+      const ligature = metrics.ligatures[chars[i] + chars[i + 1]];
+      if (ligature) {
+        chars.splice(i, 2, ligature);
+        i = Math.max(-1, i - 2);
+      }
+    }
+    for (let i = 0; i < chars.length; i++) {
+      if (metrics.widths[chars[i]] === undefined) return;
+      width += (metrics.widths[chars[i]] + (metrics.kerns[chars[i] + (chars[i + 1] || '')] || 0)) * fontSize;
+    }
+    if (italic) correction = (metrics.italicCorrections[chars.at(-1)] || 0) * fontSize;
+  }
+  if (width > 0) {
+    text.setAttribute('textLength', width);
+    text.setAttribute('lengthAdjust', 'spacingAndGlyphs');
+  }
+  const scriptSpace = seg.scriptSpace ? 0.5 * PT_PX : 0;
+  text.texWidth = width + correction + scriptSpace;
+}
+
+function positionTextRuns(group, fallback) {
+  let cursorX = 0;
+  for (const text of group.children) {
+    text.setAttribute('x', String(cursorX));
+    cursorX += text.texWidth
+      ?? (typeof text.getComputedTextLength === 'function' ? text.getComputedTextLength() : fallback);
+  }
+  return cursorX;
+}
+
 function createTextElement(tok, rich, effColor) {
-  const txt = el('text', {
-    x: 0,
-    y: 0,
+  const txt = el('g', {
     class: 'svg-text-line',
     fill: effColor,
     'font-weight': rich.bold ? '700' : '400',
@@ -277,37 +338,33 @@ function createTextElement(tok, rich, effColor) {
     const isSubOrSup = !wholeTokenSub && (seg.sub || seg.sup);
     let fontSize = '15.5';
     if (wholeTokenSub) {
-      if (isNested) fontSize = '8.8';
-      else if (seg.featSym) fontSize = '12.2';
-      else if (seg.smallCaps) fontSize = '10.2';
-      else fontSize = '11.3';
+      if (isNested) fontSize = String(6 * PT_PX);
+      else fontSize = String(SCRIPT_PX);
     } else if (seg.sub || seg.sup) {
-      if (seg.featSym) fontSize = '12.2';
-      else if (seg.smallCaps) fontSize = '10.2';
-      else fontSize = '11.3';
-    } else if (seg.featSym) {
-      fontSize = '16.5';
-    } else if (seg.smallCaps) {
-      fontSize = '13';
+      fontSize = String(SCRIPT_PX);
     }
 
-    let shift;
+    let shift = 0;
     if (wholeTokenSub) {
       // Whole token text node is shifted down at <text y=...>; only nested sub/sup shifts further.
-      if (isNested && seg.sup) shift = '3.5';
-      else if (isNested && seg.sub) shift = '-2.5';
+      if (isNested && seg.sup) shift = 3.5;
+      else if (isNested && seg.sub) shift = -2.5;
     } else if (isSubOrSup) {
-      shift = seg.sup ? '5' : '-4.2';
+      shift = seg.sup ? 5 : -4.2;
     }
 
-    txt.appendChild(el('tspan', {
+    // Isolate each run so WebKit cannot apply a tspan's length adjustment
+    // to neighboring brackets or differently sized subscript runs.
+    const span = el('text', {
+      x: 0,
+      y: -shift,
       'font-size': fontSize,
       'font-style': seg.italic ? 'italic' : undefined,
       'font-variant': seg.preserveCase ? 'normal' : seg.smallCaps ? 'small-caps' : undefined,
-      'letter-spacing': seg.featSym ? (wholeTokenSub || seg.sub ? '0.9' : '1.1') : undefined,
-      'baseline-shift': shift,
       'text-decoration': seg.overbar ? 'overline' : undefined,
-    }, [seg.text]));
+    }, [seg.text]);
+    setTextMetrics(span, seg, rich, Number(fontSize));
+    txt.appendChild(span);
   }
   return txt;
 }
@@ -324,20 +381,23 @@ function inlineLabelSpans(text, fontSize) {
 
 function createLbOpenElement(tok, defaultColor) {
   const subRich = formatInlineLatex(tok.text || 'XP');
-  const txt = el('text', {
-    x: 0,
-    y: 0,
+  const txt = el('g', {
     class: 'svg-text-line',
     fill: defaultColor,
   });
-  txt.appendChild(el('tspan', { 'font-size': '16' }, ['[']));
+  const bracket = el('text', { x: 0, y: 0, 'font-size': String(EM_PX) }, ['[']);
+  setTextMetrics(bracket, { text: '[', math: true }, {}, EM_PX);
+  txt.appendChild(bracket);
   for (const seg of subRich.segments) {
-    txt.appendChild(el('tspan', {
-      'font-size': '10.5',
+    const span = el('text', {
+      x: 0,
+      y: 4,
+      'font-size': String(SCRIPT_PX),
       'font-variant': seg.preserveCase ? 'normal' : undefined,
-      'baseline-shift': '-4',
       'text-decoration': seg.overbar ? 'overline' : undefined,
-    }, [seg.text]));
+    }, [seg.text]);
+    setTextMetrics(span, seg, {}, SCRIPT_PX);
+    txt.appendChild(span);
   }
   return txt;
 }
@@ -414,6 +474,7 @@ export function renderExampleSvg(svg, state, ui) {
       const isMatchBracket = tok.id === matchingBracketId;
       const isSource = ui.connectSourceId === tok.id;
       const isNode = Boolean(tok.name || referencedIds.has(tok.id));
+      const isWordToken = tok.kind !== 'lb-open' && tok.kind !== 'lb-close';
 
       const cls = [
         'svg-token-group',
@@ -437,17 +498,15 @@ export function renderExampleSvg(svg, state, ui) {
         g.appendChild(txtEl);
         const subRich = formatInlineLatex(tok.text || 'XP');
         const fallbackW = Math.max(14, 6 + subRich.approxWidth * 0.72);
-        measuredW = (typeof txtEl.getComputedTextLength === 'function' && txtEl.getComputedTextLength() > 0)
-          ? txtEl.getComputedTextLength()
-          : fallbackW;
+        measuredW = positionTextRuns(txtEl, fallbackW) + 0.5 * PT_PX;
       } else if (tok.kind === 'lb-close') {
         txtEl = el('text', {
-          x: 0, y: 0, class: 'svg-text-line', fill: isMatchBracket ? '#0f766e' : '#0f172a', 'font-size': '16',
+          x: 0, y: 0, class: 'svg-text-line', fill: isMatchBracket ? '#0f766e' : '#0f172a', 'font-size': String(EM_PX),
         }, [']']);
         g.appendChild(txtEl);
-        measuredW = (typeof txtEl.getComputedTextLength === 'function' && txtEl.getComputedTextLength() > 0)
-          ? txtEl.getComputedTextLength()
-          : 7;
+        measuredW = MATH_METRICS[']'][0] * PT_PX;
+        txtEl.setAttribute('textLength', measuredW);
+        txtEl.setAttribute('lengthAdjust', 'spacingAndGlyphs');
       } else {
         rich = formatInlineLatex(tok.text, tok);
         const effColor = tok.color ? colorToCss(tok.color) : (tok.unpronounced ? '#94a3b8' : '#0f172a');
@@ -456,34 +515,39 @@ export function renderExampleSvg(svg, state, ui) {
         } else {
           txtEl = createTextElement(tok, rich, effColor);
           g.appendChild(txtEl);
-          measuredW = (typeof txtEl.getComputedTextLength === 'function' && txtEl.getComputedTextLength() > 0)
-            ? txtEl.getComputedTextLength()
-            : rich.approxWidth;
+          measuredW = positionTextRuns(txtEl, rich.approxWidth);
+          if (rich.subscript) measuredW += 0.5 * PT_PX;
         }
       }
 
       let gap = 0;
       if (prevKind !== null) {
         if (prevKind === 'lb-open' || tok.kind === 'lb-close') {
-          // \, = 0.167em; if followed by \tkn, \tkn adds ~ - 0.5ex = +0.114em
-          gap = (0.167 + (isNode ? 0.114 : 0)) * EM_PX;
+          gap = MATH_THIN_SPACE_PX;
         } else if (tok.subscript) {
-          // No inter-word space before subscript tokens; only \tkn's (~ - 0.5ex)
-          gap = isNode ? 0.114 * EM_PX : 0;
+          // The generator concatenates standalone subscripts without a word space.
+          gap = 0;
         } else {
-          // Normal LaTeX inter-word space (0.33em) + \tkn offset (0.114em) if linked
-          gap = (0.33 + (isNode ? 0.114 : 0)) * EM_PX;
+          // Libertine's interword space is one quarter em.
+          gap = WORD_SPACE_PX;
         }
       }
-      xPos += gap;
+      // \tkn begins with a nonbreaking word space and a negative half-ex kern.
+      // The source word space and this prefix are independent, including at line start.
+      if (isNode && isWordToken) gap += WORD_SPACE_PX - 0.5 * EX_PX;
+      const nodePadding = isNode && isWordToken
+        ? Math.max(0, PT_PX - (measuredW - 0.5 * EX_PX)) / 2
+        : 0;
+      xPos += gap + nodePadding;
       const left = xPos;
       const right = xPos + measuredW;
       const cx = (left + right) / 2;
-      const isSubTok = Boolean(tok.subscript && tok.kind !== 'lb-open' && tok.kind !== 'lb-close');
+      const isSubTok = Boolean(tok.subscript && isWordToken);
       const subOffsetY = isSubTok ? 4.5 : 0;
       const cy = cursorY + rowHeight / 2 + subOffsetY;
-      const boxTop = isSubTok ? cursorY + 5 : cursorY;
-      const boxBottom = isSubTok ? cursorY + rowHeight + 3 : cursorY + rowHeight;
+      const baselineY = cursorY + rowHeight / 2 + 0.325 * EM_PX;
+      const boxTop = baselineY - 0.65 * EM_PX - 4.2 * PT_PX;
+      const boxBottom = baselineY + 4.2 * PT_PX;
 
       // Position background rect and visual glyph
       bgRect.setAttribute('x', String(left - 2));
@@ -492,18 +556,32 @@ export function renderExampleSvg(svg, state, ui) {
       bgRect.setAttribute('height', String((boxBottom - boxTop) + 2));
 
       if (txtEl) {
-        txtEl.setAttribute('x', String(cx));
-        txtEl.setAttribute('y', String(cy));
+        txtEl.setAttribute('transform', `translate(${left} ${baselineY + subOffsetY})`);
       } else if (rich && rich.isGapOnly) {
         const effColor = tok.color ? colorToCss(tok.color) : (tok.unpronounced ? '#94a3b8' : '#0f172a');
         g.appendChild(el('line', {
           x1: left,
-          y1: cy + 5,
+          y1: baselineY + 0.875 * PT_PX,
           x2: left + rich.ruleWidth,
-          y2: cy + 5,
+          y2: baselineY + 0.875 * PT_PX,
           stroke: effColor,
-          'stroke-width': '1.4',
+          'stroke-width': String(0.75 * PT_PX),
         }));
+      }
+
+      if (txtEl && rich) {
+        let segmentX = left;
+        rich.segments.forEach((seg, index) => {
+          if (seg.gap) {
+            g.appendChild(el('line', {
+              x1: segmentX, x2: segmentX + 1.5 * EM_PX,
+              y1: baselineY + 0.875 * PT_PX, y2: baselineY + 0.875 * PT_PX,
+              stroke: tok.color ? colorToCss(tok.color) : '#0f172a',
+              'stroke-width': String(0.75 * PT_PX),
+            }));
+          }
+          segmentX += txtEl.children[index].texWidth || 0;
+        });
       }
 
       if (rich && rich.strike) {
@@ -531,8 +609,8 @@ export function renderExampleSvg(svg, state, ui) {
 
       // Match ling-200b.cls \tkn: \node[inner xsep=0pt]{\hspace*{-0.5ex}#2}
       // so node.west is 0.5ex right of visual left edge and node.east is at right edge.
-      const tknLeft = isNode ? Math.min(right - 2, left + 0.5 * EX_PX) : left;
-      const tknRight = right;
+      const tknLeft = isNode ? left + 0.5 * EX_PX - nodePadding : left;
+      const tknRight = isNode ? right + nodePadding : right;
 
       boxes.set(tok.id, {
         left,
@@ -545,12 +623,17 @@ export function renderExampleSvg(svg, state, ui) {
         cy: (boxTop + boxBottom) / 2,
         token: tok,
       });
-      xPos = right;
+      xPos = right + nodePadding;
       prevKind = tok.kind || 'token';
     });
 
     const extraPx = line.spaceAfter ? parseLenPx(line.spaceAfter, 'em', 0) : 0;
-    cursorY += rowHeight + 12 + extraPx;
+    const hasNode = toks.some((tok) => tok.name || referencedIds.has(tok.id));
+    const nextHasNode = (lines[lIdx + 1]?.tokens || []).some((tok) => tok.name || referencedIds.has(tok.id));
+    // TeX uses \lineskip=1pt when two 0.65em-high, 4pt-padded nodes
+    // would overlap at memoir's 13.6pt * 1.03 baseline spacing.
+    const baselineSkip = hasNode && nextHasNode ? 0.65 * EM_PX + 9 * PT_PX : 14.008 * PT_PX;
+    cursorY += baselineSkip + extraPx;
   });
 
   // Span Annotations (with automatic overlap stacking so multiple underlines/braces never collide)
