@@ -2130,5 +2130,334 @@
         ]
       }
     }
+  },
+  {
+    "state": {
+      "lines": [
+        {
+          "id": "l1",
+          "tokens": [
+            {
+              "id": "a",
+              "kind": "token",
+              "name": "a",
+              "text": "They"
+            },
+            {
+              "id": "s",
+              "kind": "token",
+              "name": "s",
+              "text": "\\mf{case}\n\\hf{number}\n\\af{$\\varphi$}",
+              "subscript": true
+            },
+            {
+              "id": "b",
+              "kind": "token",
+              "name": "b",
+              "text": "agree"
+            }
+          ]
+        },
+        {
+          "id": "l2",
+          "tokens": [
+            {
+              "id": "c",
+              "kind": "token",
+              "name": "c",
+              "text": "Next"
+            },
+            {
+              "id": "t",
+              "kind": "token",
+              "name": "t",
+              "text": "\\feature{person}\n\\mf{case}"
+            },
+            {
+              "id": "d",
+              "kind": "token",
+              "name": "d",
+              "text": "line"
+            }
+          ]
+        }
+      ],
+      "connectors": [
+        {
+          "id": "arrow",
+          "fromId": "s",
+          "toId": "b",
+          "routing": "right-angle",
+          "raMode": "u-below",
+          "fromAnchor": "south",
+          "toAnchor": "south",
+          "fromXShift": 0.25,
+          "toXShift": -0.3,
+          "fromYShift": -3,
+          "toYShift": 2,
+          "dropDepth": 2.5,
+          "dropUnit": "ex",
+          "arrowHead": "->"
+        }
+      ],
+      "annotations": [],
+      "callouts": [],
+      "belowSkipMode": "auto"
+    },
+    "latex": "\\mbox{}\\tkn{a}{They}{\\tikzset{every node/.append style={text height=4.820968pt,text depth=30.179032pt}}\\tkn{s}{\\raisebox{-3.179032pt}{\\fontsize{8pt}{9pt}\\selectfont \\tikz[x=1pt,y=1pt,baseline=27pt]{%\n\\node[anchor=south west,inner sep=0pt,outer sep=0pt,text height={},text depth={}] at (3,1) {\\renewcommand{\\feature}[1]{{\\scshape #1}}\\shortstack[c]{\\rule[-2pt]{0pt}{9pt}\\mf{case} \\\\ \\rule[-2pt]{0pt}{9pt}\\hf{number} \\\\ \\rule[-2pt]{0pt}{9pt}\\af{$\\varphi$}}};\n\\path (current bounding box.north east);\\pgfgetlastxy{\\syntaxarrowstackright}{\\syntaxarrowstacktop}\n\\draw[line width=0.4pt] (2,35) -- (0,35) -- (0,0) -- (2,0);\n\\draw[line width=0.4pt] ({\\syntaxarrowstackright+1pt},35) -- ({\\syntaxarrowstackright+3pt},35) -- ({\\syntaxarrowstackright+3pt},0) -- ({\\syntaxarrowstackright+1pt},0);\n\\pgfresetboundingbox\\path[use as bounding box] (0,0) rectangle ({\\syntaxarrowstackright+3pt},35);}}\\kern0.5pt}} \\tkn{b}{agree}\\rule[-59.122907pt]{0pt}{70.240407pt} \\\\\n\\mbox{}\\tkn{c}{Next} {\\tikzset{every node/.append style={text height=10.000000pt,text depth=19.000000pt}}\\tkn{t}{\\tikz[x=1pt,y=1pt,baseline=19pt]{%\n\\node[anchor=south west,inner sep=0pt,outer sep=0pt,text height={},text depth={}] at (3,1) {\\renewcommand{\\feature}[1]{{\\scshape #1}}\\shortstack[c]{\\rule[-3pt]{0pt}{12pt}\\feature{person} \\\\ \\rule[-3pt]{0pt}{12pt}\\mf{case}}};\n\\path (current bounding box.north east);\\pgfgetlastxy{\\syntaxarrowstackright}{\\syntaxarrowstacktop}\n\\draw[line width=0.4pt] (2,29) -- (0,29) -- (0,0) -- (2,0);\n\\draw[line width=0.4pt] ({\\syntaxarrowstackright+1pt},29) -- ({\\syntaxarrowstackright+3pt},29) -- ({\\syntaxarrowstackright+3pt},0) -- ({\\syntaxarrowstackright+1pt},0);\n\\pgfresetboundingbox\\path[use as bounding box] (0,0) rectangle ({\\syntaxarrowstackright+3pt},29);}}} \\tkn{d}{line}\\rule[-31.000000pt]{0pt}{45.000000pt}\n%\n\\begin{tikzbracket}\n    \\draw [mvt] ([xshift=0.25em, yshift=-3pt]s.south) -- ++(0, -2.5ex) -| ([xshift=-0.3em, yshift=2pt]b.south);\n\\end{tikzbracket}\n\\vspace{\\BelowArrowSkip}",
+    "native": {
+      "a": {
+        "west": [
+          -86.49869,
+          -77.68161
+        ],
+        "east": [
+          -65.962,
+          -77.68161
+        ],
+        "north": [
+          -76.23035,
+          -85.4403
+        ],
+        "south": [
+          -76.23035,
+          -69.92291
+        ],
+        "base": [
+          -76.23035,
+          -74.12291
+        ],
+        "center": [
+          -76.23035,
+          -77.68161
+        ],
+        "north west": [
+          -86.49869,
+          -85.4403
+        ],
+        "north east": [
+          -65.962,
+          -85.4403
+        ],
+        "south west": [
+          -86.49869,
+          -69.92291
+        ],
+        "south east": [
+          -65.962,
+          -69.92291
+        ]
+      },
+      "s": {
+        "west": [
+          -63.22452,
+          -61.44388
+        ],
+        "east": [
+          -22.21527,
+          -61.44388
+        ],
+        "north": [
+          -42.7199,
+          -83.14388
+        ],
+        "south": [
+          -42.7199,
+          -39.74388
+        ],
+        "base": [
+          -42.7199,
+          -74.12291
+        ],
+        "center": [
+          -42.7199,
+          -61.44388
+        ],
+        "north west": [
+          -63.22452,
+          -83.14388
+        ],
+        "north east": [
+          -22.21527,
+          -83.14388
+        ],
+        "south west": [
+          -63.22452,
+          -39.74388
+        ],
+        "south east": [
+          -22.21527,
+          -39.74388
+        ]
+      },
+      "b": {
+        "west": [
+          -16.7403,
+          -77.68161
+        ],
+        "east": [
+          5.24176,
+          -77.68161
+        ],
+        "north": [
+          -5.74927,
+          -85.4403
+        ],
+        "south": [
+          -5.74927,
+          -69.92291
+        ],
+        "base": [
+          -5.74927,
+          -74.12291
+        ],
+        "center": [
+          -5.74927,
+          -77.68161
+        ],
+        "north west": [
+          -16.7403,
+          -85.4403
+        ],
+        "north east": [
+          5.24176,
+          -85.4403
+        ],
+        "south west": [
+          -16.7403,
+          -69.92291
+        ],
+        "south east": [
+          5.24176,
+          -69.92291
+        ]
+      },
+      "c": {
+        "west": [
+          -86.49869,
+          -3.5587
+        ],
+        "east": [
+          -67.54977,
+          -3.5587
+        ],
+        "north": [
+          -77.02423,
+          -11.3174
+        ],
+        "south": [
+          -77.02423,
+          4.2
+        ],
+        "base": [
+          -77.02423,
+          -0.0
+        ],
+        "center": [
+          -77.02423,
+          -3.5587
+        ],
+        "north west": [
+          -86.49869,
+          -11.3174
+        ],
+        "north east": [
+          -67.54977,
+          -11.3174
+        ],
+        "south west": [
+          -86.49869,
+          4.2
+        ],
+        "south east": [
+          -67.54977,
+          4.2
+        ]
+      },
+      "t": {
+        "west": [
+          -62.0748,
+          4.5
+        ],
+        "east": [
+          -25.28894,
+          4.5
+        ],
+        "north": [
+          -43.68187,
+          -14.2
+        ],
+        "south": [
+          -43.68187,
+          23.2
+        ],
+        "base": [
+          -43.68187,
+          -0.0
+        ],
+        "center": [
+          -43.68187,
+          4.5
+        ],
+        "north west": [
+          -62.0748,
+          -14.2
+        ],
+        "north east": [
+          -25.28894,
+          -14.2
+        ],
+        "south west": [
+          -62.0748,
+          23.2
+        ],
+        "south east": [
+          -25.28894,
+          23.2
+        ]
+      },
+      "d": {
+        "west": [
+          -19.81396,
+          -3.5587
+        ],
+        "east": [
+          -5.47498,
+          -3.5587
+        ],
+        "north": [
+          -12.64447,
+          -11.3174
+        ],
+        "south": [
+          -12.64447,
+          4.2
+        ],
+        "base": [
+          -12.64447,
+          -0.0
+        ],
+        "center": [
+          -12.64447,
+          -3.5587
+        ],
+        "north west": [
+          -19.81396,
+          -11.3174
+        ],
+        "north east": [
+          -5.47498,
+          -11.3174
+        ],
+        "south west": [
+          -19.81396,
+          4.2
+        ],
+        "south east": [
+          -5.47498,
+          4.2
+        ]
+      }
+    }
   }
 ]

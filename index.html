@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>SyntaxArrow — Lined Example Arrow Builder</title>
-  <link rel="stylesheet" href="styles.css?v=20261130e" />
+  <link rel="stylesheet" href="styles.css?v=20261204c" />
 </head>
 <body>
   <div id="app" class="app-shell">
@@ -112,6 +112,7 @@
           <div class="section-header">Quick Features</div>
           <div class="hint-text">Click to insert/append feature macro</div>
           <div id="feature-chips" class="chip-grid"></div>
+          <button id="add-feature-stack" class="btn-mini feature-stack-create">+ Stacked Features</button>
         </section>
       </aside>
 
@@ -212,7 +213,7 @@
                 <span id="multi-sel-badge" class="tab-badge hidden">1 selected</span>
               </div>
               <div class="field-row two-col">
-                <label class="field">
+                <label class="field" id="tok-text-wrap">
                   <span id="tok-text-label">Text / LaTeX</span>
                   <input id="tok-text-input" type="text" placeholder="word or \gap" />
                 </label>
@@ -220,6 +221,12 @@
                   <span>TikZ Node Name (<code>\tkn</code>)</span>
                   <input id="tok-name-input" type="text" placeholder="auto when linked" />
                 </label>
+              </div>
+
+              <div id="feature-stack-editor" class="hidden">
+                <div class="field"><span>Feature rows</span></div>
+                <div id="feature-stack-rows"></div>
+                <button id="feature-stack-add-row" class="btn-mini">+ Add row</button>
               </div>
 
               <div id="tok-style-controls">
@@ -869,6 +876,6 @@
     </div>
   </div>
 
-  <script type="module" src="js/app.js?v=20261201c"></script>
+  <script type="module" src="js/app.js?v=20261204c"></script>
 </body>
 </html>

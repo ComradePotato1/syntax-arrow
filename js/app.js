@@ -17,10 +17,11 @@ import {
   HistoryManager,
 } from './state.js?v=20261201c';
 import { buildPreset } from './presets.js?v=20261201c';
-import { generateArrowLatex, analyzeArrowPlacement } from './latex-gen.js?v=20261201c';
+import { generateArrowLatex, analyzeArrowPlacement } from './latex-gen.js?v=20261204c';
 import { parseForestAst, flattenForestToArrowState } from './forest-flatten.js?v=20261201c';
-import { parseLinedLatexToArrowState } from './latex-import.js?v=20261201c';
-import { renderExampleSvg } from './renderer.js?v=20261201c';
+import { parseLinedLatexToArrowState } from './latex-import.js?v=20261204c';
+import { renderExampleSvg } from './renderer.js?v=20261204c';
+import { featureStack } from './feature-stack.js?v=20261204c';
 
 const STORAGE_KEY = 'syntaxarrow_autosave_v2';
 const SAVED_EX_KEY = 'syntaxarrow_saved_examples_v1';
@@ -187,11 +188,26 @@ function buildPalettes() {
     btn.title = f.latex;
     btn.onmousedown = (e) => e.preventDefault();
     btn.onclick = () => {
+      const token = findToken(state, ui.selectedTokenId);
+      if (token && featureStack(token)) {
+        token.nodeType = 'feature-stack';
+        token.text = [...featureStack(token).rows, f.latex].join('\n');
+        commitState();
+        focusFeatureRow(featureStack(token).rows.length - 1);
+        return;
+      }
       if (insertIntoActiveInput(f.latex)) return;
       insertTokenRelative(ui.selectedTokenId, 'right', f.latex, { subscript: true });
     };
     featGrid.appendChild(btn);
   }
+  document.getElementById('add-feature-stack').onclick = () => {
+    insertTokenRelative(ui.selectedTokenId, 'right', '\\mf{case}\n\\hf{number}', {
+      nodeType: 'feature-stack', subscript: true,
+    });
+    switchTab('token');
+    focusFeatureRow(0);
+  };
 }
 
 // ---------- SELECTION HELPERS ----------
@@ -478,6 +494,77 @@ function switchTab(tabName) {
 }
 
 // ---------- INSPECTOR RENDERING ----------
+function focusFeatureRow(index) {
+  const input = document.querySelectorAll('.feature-stack-row input')[index];
+  input?.focus();
+  input?.select();
+}
+
+function renderFeatureRows(token, stack) {
+  const container = document.getElementById('feature-stack-rows');
+  container.replaceChildren();
+  const rows = stack.rows.map((text) => {
+    const match = text.match(/^\\(s?(?:mf|hf|af|mvf|feature))\{([\s\S]*)\}(\s*\\ja)?$/);
+    return { macro: match[1], text: match[2], suffix: match[3] || '' };
+  });
+  const sync = () => {
+    token.nodeType = 'feature-stack';
+    token.text = rows.map((row) => `\\${row.macro}{${row.text}}${row.suffix}`).join('\n');
+  };
+  const addRow = (index = rows.length - 1) => {
+    rows.splice(index + 1, 0, { macro: rows[index]?.macro || 'mf', text: '', suffix: '' });
+    sync();
+    commitState();
+    focusFeatureRow(index + 1);
+  };
+  rows.forEach((row, index) => {
+    const group = document.createElement('div');
+    group.className = 'feature-stack-row';
+    const type = document.createElement('select');
+    type.setAttribute('aria-label', `Feature type for row ${index + 1}`);
+    for (const [value, label] of [['mf', '• F'], ['hf', '+ F'], ['af', '⋆ F'], ['mvf', '∧ F'], ['feature', '[F]'], ['smf', '• F ✓'], ['shf', '+ F ✓'], ['saf', '⋆ F ✓'], ['smvf', '∧ F ✓']]) {
+      type.add(new Option(label, value));
+    }
+    type.value = row.macro;
+    type.onchange = () => { row.macro = type.value; sync(); commitState(); };
+    const input = document.createElement('input');
+    input.type = 'text';
+    input.value = row.text;
+    input.placeholder = 'Feature, e.g. case';
+    input.setAttribute('aria-label', `Feature row ${index + 1}`);
+    input.onfocus = () => { ui.lastFocusedTextInput = input; };
+    input.oninput = () => { row.text = input.value; sync(); renderCanvasAndCode(); };
+    input.onchange = () => {
+      sync();
+      history.push(state);
+      updateUndoRedoButtons();
+      renderCanvasAndCode();
+    };
+    input.onkeydown = (event) => {
+      if (event.key === 'Enter') {
+        event.preventDefault();
+        event.stopPropagation();
+        addRow(index);
+      }
+    };
+    const remove = document.createElement('button');
+    remove.className = 'btn-mini';
+    remove.textContent = '×';
+    remove.title = `Remove row ${index + 1}`;
+    remove.setAttribute('aria-label', remove.title);
+    remove.disabled = rows.length === 1;
+    remove.onclick = () => {
+      rows.splice(index, 1);
+      sync();
+      commitState();
+      focusFeatureRow(Math.min(index, rows.length - 1));
+    };
+    group.append(type, input, remove);
+    container.append(group);
+  });
+  document.getElementById('feature-stack-add-row').onclick = () => addRow();
+}
+
 function renderTokenInspector() {
   const entry = ui.selectedTokenId ? findTokenEntry(state, ui.selectedTokenId) : null;
   const emptyMsg = document.getElementById('no-token-msg');
@@ -493,6 +580,7 @@ function renderTokenInspector() {
 
   const tok = entry.token;
   const isBracket = tok.kind === 'lb-open' || tok.kind === 'lb-close';
+  const stack = featureStack(tok);
 
   const headerTitle = document.getElementById('tok-header-title');
   const multiBadge = document.getElementById('multi-sel-badge');
@@ -507,7 +595,7 @@ function renderTokenInspector() {
     headerTitle.textContent = 'Closing Bracket (})';
     textLabel.textContent = 'Closing';
   } else {
-    headerTitle.textContent = 'Selected Token';
+    headerTitle.textContent = stack ? 'Stacked Features' : 'Selected Token';
     textLabel.textContent = 'Text / LaTeX';
   }
 
@@ -523,6 +611,9 @@ function renderTokenInspector() {
 
   const txtInp = document.getElementById('tok-text-input');
   txtInp.disabled = tok.kind === 'lb-close';
+  document.getElementById('tok-text-wrap').classList.toggle('hidden', Boolean(stack));
+  document.getElementById('feature-stack-editor').classList.toggle('hidden', !stack);
+  if (stack) renderFeatureRows(tok, stack);
   txtInp.value = tok.text || '';
   txtInp.onfocus = () => { ui.lastFocusedTextInput = txtInp; };
   txtInp.oninput = () => { tok.text = txtInp.value; renderCanvasAndCode(); };
@@ -1190,6 +1281,13 @@ function setupCanvasInteractions() {
     const tok = findToken(state, tid);
     const box = ui.lastLayout?.boxes.get(tid);
     if (!tok || !box || tok.kind === 'lb-close') return;
+    if (featureStack(tok)) {
+      setSelection(tid);
+      switchTab('token');
+      renderAll();
+      focusFeatureRow(0);
+      return;
+    }
 
     inlinePop.style.left = `${box.cx * ui.zoom + ui.panX}px`;
     inlinePop.style.top = `${box.cy * ui.zoom + ui.panY}px`;
@@ -1209,8 +1307,8 @@ function setupCanvasInteractions() {
     };
 
     inlineInput.onkeydown = (ev) => {
-      if (ev.key === 'Enter') finish(true);
-      if (ev.key === 'Escape') finish(false);
+      if (ev.key === 'Enter') { ev.preventDefault(); ev.stopPropagation(); finish(true); }
+      if (ev.key === 'Escape') { ev.stopPropagation(); finish(false); }
     };
     document.getElementById('inline-edit-ok').onclick = () => finish(true);
   });
@@ -1525,9 +1623,15 @@ function wireEvents() {
         const binary = Array.from(bytes, (byte) => String.fromCharCode(byte)).join('');
         return `@font-face{font-family:"SyntaxArrow Libertine";font-style:${fontStyle};font-weight:${weight};src:url(data:font/otf;base64,${btoa(binary)})}`;
       }));
-      style.textContent = fontRules.join('\n') + `
-        text{font-family:"SyntaxArrow Libertine",serif}
-        .svg-text-line{font-family:"SyntaxArrow Libertine",serif;font-size:15.5px;text-anchor:middle;dominant-baseline:central}
+      const symbolFontRules = await Promise.all([6, 8, 10].map(async (size) => {
+        const response = await fetch(new URL(`../fonts/MnSymbol${size}-features.woff2`, import.meta.url));
+        if (!response.ok) throw new Error('Could not load the feature symbol font.');
+        const binary = Array.from(new Uint8Array(await response.arrayBuffer()), (byte) => String.fromCharCode(byte)).join('');
+        return `@font-face{font-family:"SyntaxArrow MnSymbol ${size}";font-style:normal;font-weight:400;src:url(data:font/woff2;base64,${btoa(binary)})}`;
+      }));
+      style.textContent = [...fontRules, ...symbolFontRules].join('\n') + `
+        text:not([font-family]){font-family:"SyntaxArrow Libertine",serif}
+        .svg-text-line{font-family:"SyntaxArrow Libertine",serif;font-size:15.5px;text-anchor:middle;dominant-baseline:central;font-synthesis:none}
         .svg-text-line > tspan{dominant-baseline:central}
         .svg-token-group .svg-text-line,.svg-token-group .svg-text-line > text{dominant-baseline:alphabetic;text-anchor:start}
         .svg-token-bg{fill:none;stroke:none}
@@ -1724,6 +1828,7 @@ async function init() {
     document.fonts.load('italic 15.5px "SyntaxArrow Libertine"'),
     document.fonts.load('700 15.5px "SyntaxArrow Libertine"'),
     document.fonts.load('italic 700 15.5px "SyntaxArrow Libertine"'),
+    ...[6, 8, 10].map((size) => document.fonts.load(`15.5px "SyntaxArrow MnSymbol ${size}"`)),
   ]);
   populateColorSelect(document.getElementById('tok-color-select'));
   populateColorSelect(document.getElementById('conn-color-select'));

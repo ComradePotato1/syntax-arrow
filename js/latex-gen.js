@@ -1,5 +1,6 @@
 import { collectTokens, hexToTikzRgb } from './state.js?v=20261201c';
-import { ANNOTATION_PADDING_PT, BOX_CORNER_RADIUS_PT, highlightBoxShifts, subscriptBoxSpacing } from './annotation-geometry.js';
+import { ANNOTATION_PADDING_PT, BOX_CORNER_RADIUS_PT, highlightBoxShifts, subscriptBoxSpacing } from './annotation-geometry.js?v=20261204c';
+import { featureStack, featureStackLatex, featureLineLayout, STACK_SUBSCRIPT_LOWERING_PT } from './feature-stack.js?v=20261204c';
 
 function formatColorOpt(color) {
   if (!color) return '';
@@ -8,7 +9,8 @@ function formatColorOpt(color) {
 }
 
 export function formatTokenContent(tok) {
-  let content = (tok.text || '').trim();
+  const stack = featureStack(tok);
+  let content = stack ? featureStackLatex(stack) : (tok.text || '').trim();
   if (tok.index && tok.index.trim()) {
     content = `${content}\\ind{${tok.index.trim()}}`;
   }
@@ -31,7 +33,9 @@ export function formatTokenContent(tok) {
     }
   }
   if (tok.subscript) {
-    content = `\\textsubscript{${content}}`;
+    content = stack
+      ? `\\raisebox{-${STACK_SUBSCRIPT_LOWERING_PT.toFixed(6)}pt}{\\fontsize{8pt}{9pt}\\selectfont ${content}}\\kern0.5pt`
+      : `\\textsubscript{${content}}`;
   }
   return content;
 }
@@ -83,6 +87,7 @@ export function analyzeArrowPlacement(state) {
  */
 export function generateArrowLatex(state) {
   const entries = collectTokens(state);
+  const featureLayout = featureLineLayout(state);
   const boxSpacing = subscriptBoxSpacing(entries, state.annotations);
   const referencedIds = new Set();
 
@@ -112,7 +117,7 @@ export function generateArrowLatex(state) {
     }
   }
   for (const { token } of entries) {
-    if (referencedIds.has(token.id) && !tokenNameMap.has(token.id)) {
+    if ((referencedIds.has(token.id) || featureLayout?.stacks.has(token.id)) && !tokenNameMap.has(token.id)) {
       const nm = nextAutoName(usedNames);
       usedNames.add(nm);
       tokenNameMap.set(token.id, nm);
@@ -153,7 +158,9 @@ export function generateArrowLatex(state) {
     const tName = tokenNameMap.get(tok.id);
     if (!tName) return content || '{}';
     const prefix = isLineStart ? '\\mbox{}' : '';
-    return `${prefix}\\tkn{${tName}}{${content}}`;
+    const node = `${prefix}\\tkn{${tName}}{${content}}`;
+    const stack = featureLayout?.stacks.get(tok.id);
+    return stack ? `{\\tikzset{every node/.append style={text height=${stack.nodeHeight.toFixed(6)}pt,text depth=${stack.nodeDepth.toFixed(6)}pt}}${node}}` : node;
   }
 
   const outLines = [];
@@ -202,6 +209,10 @@ export function generateArrowLatex(state) {
       atVisualStart = false;
     });
 
+    if (featureLayout) {
+      const profile = featureLayout.lines[lineIdx];
+      str += `\\rule[-${profile.depth.toFixed(6)}pt]{0pt}{${(profile.height + profile.depth).toFixed(6)}pt}`;
+    }
     if (lineIdx < lines.length - 1) {
       const extra = line.spaceAfter && line.spaceAfter.trim() ? `[${line.spaceAfter.trim()}]` : '';
       str += ` \\\\${extra}`;

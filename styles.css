@@ -22,6 +22,24 @@
   font-weight: 700;
   font-style: italic;
 }
+@font-face {
+  font-family: "SyntaxArrow MnSymbol 6";
+  src: url("fonts/MnSymbol6-features.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+}
+@font-face {
+  font-family: "SyntaxArrow MnSymbol 8";
+  src: url("fonts/MnSymbol8-features.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+}
+@font-face {
+  font-family: "SyntaxArrow MnSymbol 10";
+  src: url("fonts/MnSymbol10-features.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+}
 :root {
   --bg: #f8fafc;
   --surface: #ffffff;
@@ -809,6 +827,7 @@ html, body {
 }
 .svg-text-line {
   font-family: var(--font-tree);
+  font-synthesis: none;
   font-size: 15.5px;
   text-anchor: middle;
   dominant-baseline: central;
@@ -960,3 +979,9 @@ html, body {
 .help-body h3 { margin: 8px 0 4px; font-size: 13px; }
 .help-body ul { margin: 0 0 8px; padding-left: 18px; }
 .help-body li { margin-bottom: 4px; line-height: 1.4; }
+
+.feature-stack-create { margin-top: 8px; width: 100%; }
+#feature-stack-editor { margin: 10px 0; }
+#feature-stack-rows { display: flex; flex-direction: column; gap: 6px; margin: 5px 0 8px; }
+.feature-stack-row { display: grid; grid-template-columns: 74px minmax(0, 1fr) 28px; gap: 5px; }
+.feature-stack-row input, .feature-stack-row select { min-width: 0; width: 100%; height: 28px; border: 1px solid var(--border-strong); border-radius: 5px; padding: 0 6px; background: var(--surface); color: var(--text); font-size: 12px; }

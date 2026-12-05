@@ -8,9 +8,11 @@ import {
   makeCallout,
   LATEX_COLORS,
 } from './state.js?v=20261201c';
-import { SUBSCRIPT_BOX_CLEARANCE_PT } from './annotation-geometry.js';
+import { SUBSCRIPT_BOX_CLEARANCE_PT } from './annotation-geometry.js?v=20261204c';
+import { featureStack } from './feature-stack.js?v=20261204c';
 
 const BOX_CLEARANCE_LATEX = `\\hspace*{${SUBSCRIPT_BOX_CLEARANCE_PT}pt}`;
+const FEATURE_LINE_STRUT = /^\\rule\[-[\d.]+pt\]\{0pt\}\{[\d.]+pt\}/;
 
 const COLOR_SET = new Set([
   ...LATEX_COLORS.map((c) => c.value).filter(Boolean),
@@ -134,6 +136,18 @@ function buildTokenFromLatexContent(rawContent, extraOpts = {}) {
   while (changed) {
     changed = false;
 
+    if (text.startsWith('\\raisebox') && text.includes('\\syntaxarrowstackright')) {
+      const shift = readBalanced(text, '\\raisebox'.length, '{', '}');
+      const body = shift && readBalanced(text, skipWs(text, shift.endIdx), '{', '}');
+      const prefix = '\\fontsize{8pt}{9pt}\\selectfont';
+      if (body && body.content.startsWith(prefix) && text.slice(body.endIdx).trim() === '\\kern0.5pt') {
+        opts.subscript = true;
+        text = body.content.slice(prefix.length).trim();
+        changed = true;
+        continue;
+      }
+    }
+
     if (text.startsWith('\\textcolor')) {
       let i = '\\textcolor'.length;
       i = skipWs(text, i);
@@ -214,6 +228,15 @@ function buildTokenFromLatexContent(rawContent, extraOpts = {}) {
     }
   }
 
+  const stackStart = text.indexOf('\\shortstack[c]');
+  if (stackStart !== -1 && text.includes('\\syntaxarrowstackright')) {
+    const body = readBalanced(text, stackStart + '\\shortstack[c]'.length, '{', '}');
+    if (body) {
+      const rows = body.content.split(/\\\\/).map((row) => row.trim().replace(/^\\rule\[-[\d.]+pt\]\{0pt\}\{[\d.]+pt\}/, ''));
+      const parsed = featureStack({ text: rows.join('\n'), subscript: opts.subscript, nodeType: 'feature-stack' });
+      if (parsed) { text = parsed.rows.join('\n'); opts.nodeType = 'feature-stack'; }
+    }
+  }
   return makeToken(text, opts);
 }
 
@@ -302,6 +325,20 @@ function parseTokensFromSegment(segStr, nameToToken, hasBoxes = false) {
       i += BOX_CLEARANCE_LATEX.length;
       continue;
     }
+    const strut = segStr.slice(i).match(FEATURE_LINE_STRUT);
+    if (strut) { i += strut[0].length; continue; }
+    if (segStr[i] === '{') {
+      const group = readBalanced(segStr, i, '{', '}');
+      const content = group?.content.trim();
+      if (content?.startsWith('\\tikzset{every node/.append style={text height=')) {
+        const settings = readBalanced(content, '\\tikzset'.length, '{', '}');
+        if (settings) {
+          tokens.push(...parseTokensFromSegment(content.slice(settings.endIdx), nameToToken, hasBoxes));
+          i = group.endIdx;
+          continue;
+        }
+      }
+    }
 
     // 2. Safe math bracket $[_\text{XP}\,$ ... $\,]$
     const safeOpen = matchSafeLbOpen(segStr, i);
@@ -376,6 +413,8 @@ function parseTokensFromSegment(segStr, nameToToken, hasBoxes = false) {
           segStr.startsWith('\\lb{', i) ||
           segStr.startsWith('\\textsubscript{', i) ||
           (hasBoxes && segStr.startsWith(BOX_CLEARANCE_LATEX, i)) ||
+          FEATURE_LINE_STRUT.test(segStr.slice(i)) ||
+          segStr.startsWith('{\\tikzset{every node/.append style={text height=', i) ||
           matchSafeLbOpen(segStr, i) ||
           matchSafeLbClose(segStr, i)
         ) {

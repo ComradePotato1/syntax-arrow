@@ -1,0 +1,8 @@
+MnSymbol feature-symbol subsets
+
+Source: MnSymbol by Achim Blumensath, version 1.4.
+The source distribution states: "All files in this archive are in the public domain."
+
+These subsets contain the original bullet, plus, star, and wedge outlines at
+optical sizes 6, 8, and 10, with U+2022 mapped to the blackcircle glyph.
+Rebuild with tools/build-feature-fonts.py and the MnSymbol OpenType sources.

@@ -1,3 +1,5 @@
+import { featureStack, subscriptLoweringPt } from './feature-stack.js?v=20261204c';
+
 export const ANNOTATION_PADDING_PT = 2;
 export const BOX_VERTICAL_PADDING_PT = 1.5;
 export const BOX_CORNER_RADIUS_PT = 2;
@@ -23,10 +25,11 @@ export function subscriptBoxSpacing(entries, annotations = []) {
 }
 
 // Offsets from the fixed-height TikZ node anchors, in TeX points.
-// Whole-token subscripts use an 8pt font and the preview's 4.5px lowering.
+// Whole-token subscripts use an 8pt font and their content-dependent lowering.
 export function highlightBoxShifts(token) {
+  if (featureStack(token)) return { top: BOX_VERTICAL_PADDING_PT - 4.2, bottom: 4.2 - BOX_VERTICAL_PADDING_PT };
   const scale = token.subscript ? 8 / 10.95 : 1;
-  const lowering = token.subscript ? 4.5 * 10.95 / 15.5 : 0;
+  const lowering = subscriptLoweringPt(token);
   return {
     top: (scale - 1) * (0.65 * 10.95 + 4.2) - lowering + BOX_VERTICAL_PADDING_PT,
     bottom: 4.2 * (1 - scale) - lowering - BOX_VERTICAL_PADDING_PT,

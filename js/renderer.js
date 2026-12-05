@@ -1,6 +1,7 @@
 import { colorToCss, collectTokens, findMatchingBracketId } from './state.js?v=20261201c';
 import { TEXT_METRICS, MATH_METRICS } from './tex-metrics.js?v=20261130d';
-import { ANNOTATION_PADDING_PT, BOX_VERTICAL_PADDING_PT, BOX_CORNER_RADIUS_PT, highlightBoxShifts, subscriptBoxSpacing } from './annotation-geometry.js';
+import { ANNOTATION_PADDING_PT, BOX_VERTICAL_PADDING_PT, BOX_CORNER_RADIUS_PT, highlightBoxShifts, subscriptBoxSpacing } from './annotation-geometry.js?v=20261204c';
+import { featureLineLayout, subscriptLoweringPt } from './feature-stack.js?v=20261204c';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 const EM_PX = 15.5; // matches SVG font-size 15.5px (ling-200b 11pt = 10.95pt)
@@ -306,7 +307,9 @@ function setTextMetrics(text, seg, rich, fontSize) {
     }
     if (italic) correction = (metrics.italicCorrections[chars.at(-1)] || 0) * fontSize;
   }
-  if (width > 0) {
+  // MnSymbol has the same outlines as TeX. Keep their natural proportions;
+  // its rounded OpenType advances can differ slightly from the TFM advances.
+  if (width > 0 && !seg.featSym) {
     text.setAttribute('textLength', width);
     text.setAttribute('lengthAdjust', 'spacingAndGlyphs');
   }
@@ -344,6 +347,7 @@ function createTextElement(tok, rich, effColor) {
     } else if (seg.sub || seg.sup) {
       fontSize = String(SCRIPT_PX);
     }
+    if (seg.satisfied) fontSize = String(SCRIPT_PX);
 
     let shift = 0;
     if (wholeTokenSub) {
@@ -360,14 +364,49 @@ function createTextElement(tok, rich, effColor) {
       x: 0,
       y: -shift,
       'font-size': fontSize,
-      'font-style': seg.italic ? 'italic' : undefined,
-      'font-variant': seg.preserveCase ? 'normal' : seg.smallCaps ? 'small-caps' : undefined,
+      'font-variant': 'normal',
+      style: `font-feature-settings:${(seg.smallCaps || rich.smallCaps) && !seg.preserveCase && !seg.math && !seg.featSym && !seg.satisfied ? '"smcp" 1' : 'normal'}`,
+      'font-family': seg.featSym ? `"SyntaxArrow MnSymbol ${Number(fontSize) < 10 ? 6 : Number(fontSize) < 13 ? 8 : 10}"` : undefined,
+      'font-style': seg.featSym ? 'normal' : seg.italic ? 'italic' : undefined,
+      'font-weight': seg.featSym ? '400' : undefined,
       'text-decoration': seg.overbar ? 'overline' : undefined,
     }, [seg.text]);
     setTextMetrics(span, seg, rich, Number(fontSize));
     txt.appendChild(span);
   }
   return txt;
+}
+
+function createFeatureStack(tok, stack, color) {
+  const group = el('g', { class: 'svg-text-line', fill: color });
+  const rows = stack.rows.map((text) => {
+    const rich = formatInlineLatex(text, { ...tok, index: '' });
+    const open = rich.segments.findIndex((segment) => segment.text === '[');
+    let close = rich.segments.length - 1;
+    while (close >= 0 && rich.segments[close].text !== ']') close -= 1;
+    rich.segments = rich.segments.filter((segment, index) => index !== open && index !== close);
+    const node = createTextElement(tok, rich, color);
+    group.appendChild(node);
+    return { node, width: positionTextRuns(node, rich.approxWidth) };
+  });
+  const rowWidth = Math.max(...rows.map((row) => row.width));
+  rows.forEach((row, index) => row.node.setAttribute('transform', `translate(${3 * PT_PX + (rowWidth - row.width) / 2} ${index * stack.step * PT_PX})`));
+  let width = rowWidth + 6 * PT_PX;
+  const top = -stack.height * PT_PX;
+  const bottom = stack.depth * PT_PX;
+  group.appendChild(el('path', {
+    d: `M ${2 * PT_PX} ${top} H 0 V ${bottom} H ${2 * PT_PX} M ${width - 2 * PT_PX} ${top} H ${width} V ${bottom} H ${width - 2 * PT_PX}`,
+    fill: 'none', stroke: color, 'stroke-width': String(0.4 * PT_PX),
+  }));
+  if (tok.index) {
+    const indexRich = formatInlineLatex('', { ...tok, text: '' });
+    const index = createTextElement(tok, indexRich, color);
+    group.appendChild(index);
+    index.setAttribute('transform', `translate(${width} 0)`);
+    width += positionTextRuns(index, indexRich.approxWidth);
+  }
+  group.texWidth = width;
+  return group;
 }
 
 function inlineLabelSpans(text, fontSize) {
@@ -439,6 +478,7 @@ export function renderExampleSvg(svg, state, ui) {
   });
 
   const entries = collectTokens(state);
+  const featureLayout = featureLineLayout(state);
   const boxSpacing = subscriptBoxSpacing(entries, state.annotations);
   const referencedIds = new Set();
   (state.connectors || []).forEach((c) => { referencedIds.add(c.fromId); referencedIds.add(c.toId); });
@@ -453,6 +493,7 @@ export function renderExampleSvg(svg, state, ui) {
 
   const lines = state.lines || [];
   lines.forEach((line, lIdx) => {
+    if (featureLayout) cursorY = featureLayout.lines[lIdx].baseline * PT_PX;
     const toks = line.tokens || [];
     let xPos = 0;
     const jText = (line.judgment && line.judgment.trim()) || (lIdx === 0 && state.judgment ? state.judgment.trim() : '');
@@ -475,7 +516,8 @@ export function renderExampleSvg(svg, state, ui) {
       const isMultiSel = selectedSet.has(tok.id);
       const isMatchBracket = tok.id === matchingBracketId;
       const isSource = ui.connectSourceId === tok.id;
-      const isNode = Boolean(tok.name || referencedIds.has(tok.id));
+      const stack = featureLayout?.stacks.get(tok.id);
+      const isNode = Boolean(tok.name || referencedIds.has(tok.id) || stack);
       const isWordToken = tok.kind !== 'lb-open' && tok.kind !== 'lb-close';
 
       const cls = [
@@ -509,6 +551,11 @@ export function renderExampleSvg(svg, state, ui) {
         measuredW = MATH_METRICS[']'][0] * PT_PX;
         txtEl.setAttribute('textLength', measuredW);
         txtEl.setAttribute('lengthAdjust', 'spacingAndGlyphs');
+      } else if (stack) {
+        rich = { ...tok, segments: [], isGapOnly: false };
+        txtEl = createFeatureStack(tok, stack, tok.color ? colorToCss(tok.color) : tok.unpronounced ? '#94a3b8' : '#0f172a');
+        g.appendChild(txtEl);
+        measuredW = txtEl.texWidth + (tok.subscript ? 0.5 * PT_PX : 0);
       } else {
         rich = formatInlineLatex(tok.text, tok);
         const effColor = tok.color ? colorToCss(tok.color) : (tok.unpronounced ? '#94a3b8' : '#0f172a');
@@ -546,11 +593,11 @@ export function renderExampleSvg(svg, state, ui) {
       const right = xPos + measuredW;
       const cx = (left + right) / 2;
       const isSubTok = Boolean(tok.subscript && isWordToken);
-      const subOffsetY = isSubTok ? 4.5 : 0;
+      const subOffsetY = isSubTok ? subscriptLoweringPt(tok) * PT_PX : 0;
       const cy = cursorY + rowHeight / 2 + subOffsetY;
       const baselineY = cursorY + rowHeight / 2 + 0.325 * EM_PX;
-      const boxTop = baselineY - 0.65 * EM_PX - 4.2 * PT_PX;
-      const boxBottom = baselineY + 4.2 * PT_PX;
+      const boxTop = baselineY - (stack?.nodeHeight ?? 0.65 * 10.95) * PT_PX - 4.2 * PT_PX;
+      const boxBottom = baselineY + (stack?.nodeDepth ?? 0) * PT_PX + 4.2 * PT_PX;
       const boxShifts = highlightBoxShifts(tok);
       const highlightTop = boxTop - boxShifts.top * PT_PX;
       const highlightBottom = boxBottom - boxShifts.bottom * PT_PX;
@@ -650,7 +697,9 @@ export function renderExampleSvg(svg, state, ui) {
     // TeX uses \lineskip=1pt when two 0.65em-high, 4pt-padded nodes
     // would overlap at memoir's 13.6pt * 1.03 baseline spacing.
     const baselineSkip = hasNode && nextHasNode ? 0.65 * EM_PX + 9 * PT_PX : 14.008 * PT_PX;
-    cursorY += baselineSkip + extraPx;
+    cursorY = featureLayout
+      ? (featureLayout.lines[lIdx].baseline + featureLayout.lines[lIdx].depth + featureLayout.lines[lIdx].height) * PT_PX
+      : cursorY + baselineSkip + extraPx;
   });
 
   // Span Annotations (with automatic overlap stacking so multiple underlines/braces never collide)
@@ -827,7 +876,7 @@ export function renderExampleSvg(svg, state, ui) {
     const routing = c.routing === 'curved' ? 'curved' : 'right-angle';
 
     if (routing === 'right-angle') {
-      const dropVal = c.useArrowHeight ? 2.5 : (c.dropDepth ?? 2.5);
+      const dropVal = c.useArrowHeight ? 2.5 : Number(Number(c.dropDepth ?? 2.5).toFixed(2));
       const dropPx = parseLenPx(dropVal, c.dropUnit || 'ex', 18.75);
       const raMode = c.raMode === 'u-above' || c.direction === 'above' ? 'u-above' : 'u-below';
 
@@ -1023,6 +1072,14 @@ export function renderExampleSvg(svg, state, ui) {
     maxX = Math.max(maxX, b.right + 35);
     minY = Math.min(minY, b.top - 55);
     maxY = Math.max(maxY, b.bottom + 65);
+  }
+  for (const layer of [lAnnotations, lConnectors, lCallouts]) {
+    const bounds = layer?.getBBox?.();
+    if (!bounds || (!bounds.width && !bounds.height)) continue;
+    minX = Math.min(minX, bounds.x - 15);
+    maxX = Math.max(maxX, bounds.x + bounds.width + 15);
+    minY = Math.min(minY, bounds.y - 15);
+    maxY = Math.max(maxY, bounds.y + bounds.height + 15);
   }
   if (!Number.isFinite(minX)) {
     minX = -50; maxX = 250; minY = -40; maxY = 100;

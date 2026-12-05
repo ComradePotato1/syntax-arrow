@@ -14,6 +14,7 @@ import {
 import { generateArrowLatex } from '../js/latex-gen.js';
 import { parseForestAst, flattenForestToArrowState } from '../js/forest-flatten.js';
 import { parseLinedLatexToArrowState } from '../js/latex-import.js';
+import { featureStack, featureLineLayout, subscriptLoweringPt } from '../js/feature-stack.js';
 
 const passed = [];
 const failed = [];
@@ -259,7 +260,7 @@ const annotationLatex = generateArrowLatex(annotationState);
 snippets.annotation_padding = annotationLatex;
 assert(annotationLatex.includes('xshift={-0.5ex-2pt}') && annotationLatex.includes('xshift=2pt'), 'annotations extend beyond both visible word edges');
 assert(annotationLatex.includes('rounded corners=2pt') && annotationLatex.includes('sharp corners'), 'highlight boxes export rounded and square corner choices');
-assert(annotationLatex.includes('yshift=-4.728pt') && annotationLatex.includes('yshift=-3.5475pt'), 'subscript highlight boxes use smaller vertical bounds');
+assert(annotationLatex.includes('yshift=-3.4126pt') && annotationLatex.includes('yshift=-2.2321pt'), 'subscript highlight boxes use smaller vertical bounds');
 const importedBoxes = parseLinedLatexToArrowState(annotationLatex).annotations.filter((annotation) => annotation.kind === 'box');
 assert(importedBoxes.length === 2 && importedBoxes[0].roundedCorners && !importedBoxes[1].roundedCorners, 'highlight box corner choices survive LaTeX re-import');
 assert((annotationLatex.match(/\\hspace\*\{4pt\}/g) || []).length === 2, 'subscript-only boxes reserve 4pt on both outside edges');
@@ -283,4 +284,42 @@ assert(restoredNeighbors.lines[0].tokens.length === 3 && restoredNeighbors.lines
 const manualSpacing = parseLinedLatexToArrowState('plain\\hspace*{4pt} tail');
 assert(manualSpacing.lines[0].tokens[0].text.includes('\\hspace*{4pt}'), 'manual spacing in examples without boxes is preserved');
 
+const stacked = makeToken('\\mf{case}\n\\hf{number}\n\\af{$\\varphi$}', { name: 'stack', subscript: true });
+const stackedTarget = makeToken('agree', { name: 'target' });
+const stackedState = {
+  lines: [makeLine([makeToken('They'), stacked, stackedTarget]), makeLine([makeToken('Next line')])],
+  connectors: [makeConnector(stacked.id, stackedTarget.id, { fromYShift: -3, toYShift: 2 })],
+  annotations: [], callouts: [],
+};
+const stackedLatex = generateArrowLatex(stackedState);
+snippets.stacked_features = stackedLatex;
+assert(featureStack(stacked).rows.length === 3 && (stackedLatex.match(/\\tkn\{stack\}/g) || []).length === 1, 'stacked features keep all rows in one named node');
+assert(stackedLatex.includes('\\shortstack[c]') && stackedLatex.includes('text depth=30.179032pt'), 'stack export uses tall brackets and a full-height anchor box');
+assert(stackedLatex.includes('yshift=-3pt') && stackedLatex.includes('yshift=2pt'), 'stacked feature arrow Y-shifts retain point units and signs');
+const stackLayout = featureLineLayout(stackedState);
+assert(stackLayout.lines[0].depth > stackLayout.stacks.get(stacked.id).nodeDepth + 4 && stackLayout.lines[1].baseline > stackLayout.lines[0].depth, 'stacked examples reserve clearance for arrows and the following line');
+const restoredStack = parseLinedLatexToArrowState(stackedLatex);
+const restoredStackToken = restoredStack.lines[0].tokens.find((token) => token.name === 'stack');
+assert(restoredStack.lines.length === 2 && restoredStack.lines[0].tokens.length === 3 && restoredStackToken.text === stacked.text && restoredStackToken.subscript, 'stack rows, node identity, and subscript size survive LaTeX re-import');
+const layoutRule = /\\rule\[-[\d.]+pt\]\{0pt\}\{[\d.]+pt\}/g;
+assert(generateArrowLatex(restoredStack).match(layoutRule).length === stackedLatex.match(layoutRule).length, 'line clearance is regenerated without accumulating struts');
+assert(featureStack(makeToken('\\mf{case}')) === null && featureStack(makeToken('plain\nwords')) === null, 'single features and ordinary tokens retain their existing layout');
+assert(featureStack(makeToken('\\mf{case\\\\number}')).rows.length === 2, 'row breaks inside a feature macro also form one stack');
+const styledStack = { ...stacked, bold: true, italic: true, color: 'red', index: 'i' };
+const styledStackState = { ...stackedState, lines: [makeLine([styledStack, stackedTarget])] };
+const styledImported = parseLinedLatexToArrowState(generateArrowLatex(styledStackState)).lines[0].tokens[0];
+assert(styledImported.bold && styledImported.italic && styledImported.color === 'red' && styledImported.index === 'i', 'stack formatting and indices survive LaTeX re-import');
+
+
+const singleStack = makeToken('\\mf{case}', { name: 'one', nodeType: 'feature-stack', subscript: true });
+assert(featureStack(singleStack).rows.length === 1, 'dedicated feature stacks retain their type with one row');
+const singleStackState = { lines: [makeLine([singleStack])], connectors: [], annotations: [], callouts: [] };
+const singleStackImported = parseLinedLatexToArrowState(generateArrowLatex(singleStackState)).lines[0].tokens[0];
+assert(singleStackImported.nodeType === 'feature-stack' && featureStack(singleStackImported).rows.length === 1, 'one-row stack type survives LaTeX round-trip');
+assert(restoredStackToken.nodeType === 'feature-stack', 'imported multiline stacks open in the dedicated node editor');
+
+// The native 11pt class reports these baseline offsets for \textsubscript boxes.
+assert(subscriptLoweringPt(makeToken('\\mf{case}', {subscript: true})) === 1.8636, 'ordinary feature baseline matches the compiled textsubscript box');
+assert(subscriptLoweringPt(makeToken('\\smf{case}', {subscript: true})) === 1.9176 && subscriptLoweringPt(makeToken('\\hf{number}\\ja', {subscript: true})) === 1.9176, 'satisfied features account for the taller checkmark');
+assert(Math.abs(subscriptLoweringPt(stacked) * 15.5 / 10.95 - 4.5) < 0.000001, 'stack baseline retains its explicitly exported lowering');
 print(JSON.stringify({ passed, failed, snippets }));
