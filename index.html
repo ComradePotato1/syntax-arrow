@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>SyntaxArrow — Lined Example Arrow Builder</title>
-  <link rel="stylesheet" href="styles.css?v=20261204d" />
+  <link rel="stylesheet" href="styles.css?v=20261204e" />
 </head>
 <body>
   <div id="app" class="app-shell">
@@ -114,10 +114,19 @@
           <div id="feature-chips" class="chip-grid"></div>
           <button id="add-feature-stack" class="btn-mini feature-stack-create">+ Stacked Features</button>
         </section>
-        <a class="companion-link" href="https://comradepotato1.github.io/syntax-forest/" target="_blank" rel="noopener noreferrer">
-          SyntaxForest ↗
-          <span>Companion syntax tree builder</span>
-        </a>
+        <div class="palette-footer">
+          <button id="open-syntax-forest" class="companion-button" type="button">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="4" r="2.2"/>
+              <circle cx="6" cy="13" r="2.2"/>
+              <circle cx="18" cy="13" r="2.2"/>
+              <circle cx="13" cy="20" r="2"/>
+              <circle cx="21" cy="20" r="2"/>
+              <path d="M10.8 5.8 7.2 11.2M13.2 5.8 16.8 11.2M17 15l-2.8 3.3M19 15l1.3 3.2"/>
+            </svg>
+            <span>SyntaxForest</span>
+          </button>
+        </div>
       </aside>
 
       <!-- CENTER CANVAS + CODE DRAWER -->
@@ -880,6 +889,6 @@
     </div>
   </div>
 
-  <script type="module" src="js/app.js?v=20261204c"></script>
+  <script type="module" src="js/app.js?v=20261204e"></script>
 </body>
 </html>
