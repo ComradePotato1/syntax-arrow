@@ -8,8 +8,8 @@ import {
   makeCallout,
   LATEX_COLORS,
 } from './state.js?v=20261201c';
-import { SUBSCRIPT_BOX_CLEARANCE_PT } from './annotation-geometry.js?v=20261204c';
-import { featureStack } from './feature-stack.js?v=20261204c';
+import { SUBSCRIPT_BOX_CLEARANCE_PT } from './annotation-geometry.js?v=20261208a';
+import { featureStack, formatTexNumber, STACK_SUBSCRIPT_LOWERING_PT } from './feature-stack.js?v=20261208a';
 
 const BOX_CLEARANCE_LATEX = `\\hspace*{${SUBSCRIPT_BOX_CLEARANCE_PT}pt}`;
 const FEATURE_LINE_STRUT = /^\\rule\[-[\d.]+pt\]\{0pt\}\{[\d.]+pt\}/;
@@ -140,9 +140,17 @@ function buildTokenFromLatexContent(rawContent, extraOpts = {}) {
       const shift = readBalanced(text, '\\raisebox'.length, '{', '}');
       const body = shift && readBalanced(text, skipWs(text, shift.endIdx), '{', '}');
       const prefix = '\\fontsize{8pt}{9pt}\\selectfont';
-      if (body && body.content.startsWith(prefix) && text.slice(body.endIdx).trim() === '\\kern0.5pt') {
+      const amount = shift && shift.content.trim().match(/^([+-]?(?:\d+(?:\.\d*)?|\.\d+))pt$/);
+      if (amount && body && body.content.startsWith(prefix) && text.slice(body.endIdx).trim() === '\\kern0.5pt') {
         opts.subscript = true;
+        opts.stackYShift = Number(formatTexNumber(Number(amount[1]) + STACK_SUBSCRIPT_LOWERING_PT));
         text = body.content.slice(prefix.length).trim();
+        changed = true;
+        continue;
+      }
+      if (amount && body && !text.slice(body.endIdx).trim()) {
+        opts.stackYShift = Number(amount[1]);
+        text = body.content.trim();
         changed = true;
         continue;
       }
@@ -306,6 +314,30 @@ function matchSafeLbClose(lineStr, idx) {
   return { endIdx: idx + m[0].length };
 }
 
+// Named bracket nodes use the same inline TikZ style as \tkn, without its
+// word-space prefix or negative text kern, so bracket spacing stays unchanged.
+function matchNamedBracket(text, index) {
+  const kern = '\\kern1.62181pt';
+  let start = index;
+  if (text.startsWith(kern, start)) start += kern.length;
+  const prefix = '\\tikz[na]';
+  if (!text.startsWith(prefix, start)) return null;
+  const picture = readBalanced(text, start + prefix.length, '{', '}');
+  if (!picture) return null;
+  const head = picture.content.match(/^\\node\[yshift=-0\.2ex\]\(([a-zA-Z0-9_]+)\)/);
+  if (!head) return null;
+  const body = readBalanced(picture.content, head[0].length, '{', '}');
+  if (!body || picture.content.slice(body.endIdx).trim() !== ';') return null;
+  const open = matchSafeLbOpen(body.content, 0);
+  const opts = { name: head[1] };
+  const token = open?.endIdx === body.content.length ? makeLbOpen(open.label, opts)
+    : body.content === '$]$' ? makeLbClose(opts) : null;
+  if (!token) return null;
+  let endIdx = picture.endIdx;
+  if (token.kind === 'lb-open' && text.startsWith(kern, endIdx)) endIdx += kern.length;
+  return { token, endIdx };
+}
+
 function parseTokensFromSegment(segStr, nameToToken, hasBoxes = false) {
   const tokens = [];
   let i = 0;
@@ -338,6 +370,14 @@ function parseTokensFromSegment(segStr, nameToToken, hasBoxes = false) {
           continue;
         }
       }
+    }
+
+    const namedBracket = matchNamedBracket(segStr, i);
+    if (namedBracket) {
+      tokens.push(namedBracket.token);
+      nameToToken.set(namedBracket.token.name, namedBracket.token);
+      i = namedBracket.endIdx;
+      continue;
     }
 
     // 2. Safe math bracket $[_\text{XP}\,$ ... $\,]$
@@ -410,6 +450,7 @@ function parseTokensFromSegment(segStr, nameToToken, hasBoxes = false) {
       if (i > start && braceDepth === 0 && !inMath) {
         if (
           segStr.startsWith('\\tkn{', i) ||
+          matchNamedBracket(segStr, i) ||
           segStr.startsWith('\\lb{', i) ||
           segStr.startsWith('\\textsubscript{', i) ||
           (hasBoxes && segStr.startsWith(BOX_CLEARANCE_LATEX, i)) ||

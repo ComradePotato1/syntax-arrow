@@ -1,7 +1,7 @@
 import { colorToCss, collectTokens, findMatchingBracketId } from './state.js?v=20261201c';
 import { TEXT_METRICS, MATH_METRICS } from './tex-metrics.js?v=20261130d';
-import { ANNOTATION_PADDING_PT, BOX_VERTICAL_PADDING_PT, BOX_CORNER_RADIUS_PT, highlightBoxShifts, subscriptBoxSpacing } from './annotation-geometry.js?v=20261204c';
-import { featureLineLayout, subscriptLoweringPt } from './feature-stack.js?v=20261204c';
+import { ANNOTATION_PADDING_PT, BOX_VERTICAL_PADDING_PT, BOX_CORNER_RADIUS_PT, highlightBoxShifts, subscriptBoxSpacing } from './annotation-geometry.js?v=20261208a';
+import { featureLineLayout, subscriptLoweringPt, parseStackRow } from './feature-stack.js?v=20261208a';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 const EM_PX = 15.5; // matches SVG font-size 15.5px (ling-200b 11pt = 10.95pt)
@@ -380,11 +380,14 @@ function createTextElement(tok, rich, effColor) {
 function createFeatureStack(tok, stack, color) {
   const group = el('g', { class: 'svg-text-line', fill: color });
   const rows = stack.rows.map((text) => {
-    const rich = formatInlineLatex(text, { ...tok, index: '' });
-    const open = rich.segments.findIndex((segment) => segment.text === '[');
-    let close = rich.segments.length - 1;
-    while (close >= 0 && rich.segments[close].text !== ']') close -= 1;
-    rich.segments = rich.segments.filter((segment, index) => index !== open && index !== close);
+    const row = parseStackRow(text);
+    const rich = formatInlineLatex(row.macro === 'plain' ? row.text : text, { ...tok, index: '' });
+    if (row.macro !== 'plain') {
+      const open = rich.segments.findIndex((segment) => segment.text === '[');
+      let close = rich.segments.length - 1;
+      while (close >= 0 && rich.segments[close].text !== ']') close -= 1;
+      rich.segments = rich.segments.filter((segment, index) => index !== open && index !== close);
+    }
     const node = createTextElement(tok, rich, color);
     group.appendChild(node);
     return { node, width: positionTextRuns(node, rich.approxWidth) };
@@ -593,7 +596,7 @@ export function renderExampleSvg(svg, state, ui) {
       const right = xPos + measuredW;
       const cx = (left + right) / 2;
       const isSubTok = Boolean(tok.subscript && isWordToken);
-      const subOffsetY = isSubTok ? subscriptLoweringPt(tok) * PT_PX : 0;
+      const subOffsetY = stack ? stack.lowering * PT_PX : isSubTok ? subscriptLoweringPt(tok) * PT_PX : 0;
       const cy = cursorY + rowHeight / 2 + subOffsetY;
       const baselineY = cursorY + rowHeight / 2 + 0.325 * EM_PX;
       const boxTop = baselineY - (stack?.nodeHeight ?? 0.65 * 10.95) * PT_PX - 4.2 * PT_PX;
@@ -664,7 +667,7 @@ export function renderExampleSvg(svg, state, ui) {
 
       // Match ling-200b.cls \tkn: \node[inner xsep=0pt]{\hspace*{-0.5ex}#2}
       // so node.west is 0.5ex right of visual left edge and node.east is at right edge.
-      const tknLeft = isNode ? left + 0.5 * EX_PX - nodePadding : left;
+      const tknLeft = isNode && isWordToken ? left + 0.5 * EX_PX - nodePadding : left;
       const tknRight = isNode ? right + nodePadding : right;
       const glyphBounds = txtEl?.getBBox?.();
       const paintedLeft = glyphBounds ? Math.min(left, left + glyphBounds.x) : left;

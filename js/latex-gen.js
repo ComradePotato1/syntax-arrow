@@ -1,6 +1,6 @@
 import { collectTokens, hexToTikzRgb } from './state.js?v=20261201c';
-import { ANNOTATION_PADDING_PT, BOX_CORNER_RADIUS_PT, highlightBoxShifts, subscriptBoxSpacing } from './annotation-geometry.js?v=20261204c';
-import { featureStack, featureStackLatex, featureLineLayout, STACK_SUBSCRIPT_LOWERING_PT } from './feature-stack.js?v=20261204c';
+import { ANNOTATION_PADDING_PT, BOX_CORNER_RADIUS_PT, highlightBoxShifts, subscriptBoxSpacing } from './annotation-geometry.js?v=20261208a';
+import { featureStack, featureStackLatex, featureLineLayout, formatTexNumber } from './feature-stack.js?v=20261208a';
 
 function formatColorOpt(color) {
   if (!color) return '';
@@ -34,8 +34,10 @@ export function formatTokenContent(tok) {
   }
   if (tok.subscript) {
     content = stack
-      ? `\\raisebox{-${STACK_SUBSCRIPT_LOWERING_PT.toFixed(6)}pt}{\\fontsize{8pt}{9pt}\\selectfont ${content}}\\kern0.5pt`
+      ? `\\raisebox{${formatTexNumber(-stack.lowering)}pt}{\\fontsize{8pt}{9pt}\\selectfont ${content}}\\kern0.5pt`
       : `\\textsubscript{${content}}`;
+  } else if (stack?.yShift) {
+    content = `\\raisebox{${formatTexNumber(stack.yShift)}pt}{${content}}`;
   }
   return content;
 }
@@ -129,9 +131,10 @@ export function generateArrowLatex(state) {
     const openHasTkn = new Set();
     for (const tok of toks) {
       if (tok.kind === 'lb-open') {
-        stack.push({ id: tok.id, hasTkn: false });
+        stack.push({ id: tok.id, hasTkn: tokenNameMap.has(tok.id) });
       } else if (tok.kind === 'lb-close') {
         const top = stack.pop();
+        if (top && tokenNameMap.has(tok.id)) top.hasTkn = true;
         if (top && top.hasTkn) {
           openHasTkn.add(top.id);
           if (stack.length > 0) stack[stack.length - 1].hasTkn = true;
@@ -146,6 +149,9 @@ export function generateArrowLatex(state) {
   function renderTokenLatex(tok, isLineStart = false, openHasTkn = null) {
     if (tok.kind === 'lb-open') {
       const lbl = (tok.text || 'XP').trim();
+      if (tokenNameMap.has(tok.id)) {
+        return `\\tikz[na]{\\node[yshift=-0.2ex](${tokenNameMap.get(tok.id)}){$[_\\text{${lbl}}$};}\\kern1.62181pt`;
+      }
       if (openHasTkn && openHasTkn.has(tok.id)) {
         return `$[_\\text{${lbl}}\\,$`;
       }
@@ -160,7 +166,7 @@ export function generateArrowLatex(state) {
     const prefix = isLineStart ? '\\mbox{}' : '';
     const node = `${prefix}\\tkn{${tName}}{${content}}`;
     const stack = featureLayout?.stacks.get(tok.id);
-    return stack ? `{\\tikzset{every node/.append style={text height=${stack.nodeHeight.toFixed(6)}pt,text depth=${stack.nodeDepth.toFixed(6)}pt}}${node}}` : node;
+    return stack ? `{\\tikzset{every node/.append style={text height=${formatTexNumber(stack.nodeHeight)}pt,text depth=${formatTexNumber(stack.nodeDepth)}pt}}${node}}` : node;
   }
 
   const outLines = [];
@@ -189,7 +195,7 @@ export function generateArrowLatex(state) {
         isSafe = Boolean(openStack.pop());
       }
       const piece = tok.kind === 'lb-close'
-        ? (isSafe ? '$\\,]$' : '}')
+        ? (tokenNameMap.has(tok.id) ? `\\kern1.62181pt\\tikz[na]{\\node[yshift=-0.2ex](${tokenNameMap.get(tok.id)}){$]$};}` : isSafe ? '$\\,]$' : '}')
         : renderTokenLatex(tok, atVisualStart, openHasTkn);
       if (
         str &&
@@ -211,7 +217,7 @@ export function generateArrowLatex(state) {
 
     if (featureLayout) {
       const profile = featureLayout.lines[lineIdx];
-      str += `\\rule[-${profile.depth.toFixed(6)}pt]{0pt}{${(profile.height + profile.depth).toFixed(6)}pt}`;
+      str += `\\rule[-${formatTexNumber(profile.depth)}pt]{0pt}{${formatTexNumber(profile.height + profile.depth)}pt}`;
     }
     if (lineIdx < lines.length - 1) {
       const extra = line.spaceAfter && line.spaceAfter.trim() ? `[${line.spaceAfter.trim()}]` : '';

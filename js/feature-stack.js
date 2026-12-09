@@ -1,6 +1,19 @@
-const FEATURE_ROW = /^\\(s?)(mf|hf|af|mvf|feature)\{([\s\S]*)\}\s*(?:\\ja)?$/;
+const FEATURE_ROW = /^\\(s?)(mf|hf|af|mvf|feature)\{([\s\S]*)\}(\s*\\ja)?$/;
 const PT_PER_EM = 10.95;
 export const STACK_SUBSCRIPT_LOWERING_PT = 4.5 * PT_PER_EM / 15.5;
+
+export function formatTexNumber(value) {
+  return String(Number(Number(value).toFixed(4)));
+}
+
+export function parseStackRow(text) {
+  const feature = text.match(FEATURE_ROW);
+  if (feature && isFeatureRow(text)) {
+    return { macro: feature[1] + feature[2], text: feature[3], suffix: feature[4] || '' };
+  }
+  const plain = text.match(/^\\mbox\{([\s\S]*)\}$/);
+  return { macro: 'plain', text: plain ? plain[1] : text, suffix: '' };
+}
 
 // TeX lowers ordinary \textsubscript feature boxes by height - 0.8 * math
 // x-height. A checkmark is slightly taller than a regular feature bracket.
@@ -31,24 +44,26 @@ function isFeatureRow(text) {
 export function featureStack(token) {
   if (token.kind && token.kind !== 'token') return null;
   const text = (token.text || '').trim();
-  let rows = text.split(/\r?\n|\\\\/).map((row) => row.trim()).filter(Boolean);
-  if (!((rows.length > 1 || token.nodeType === 'feature-stack') && rows.length > 0 && rows.every(isFeatureRow))) {
-    const single = text.match(FEATURE_ROW);
-    if (!single || !isFeatureRow(text)) return null;
+  let rows = text.split(/\r?\n|\\\\/).map((row) => row.trim());
+  const single = text.match(FEATURE_ROW);
+  if (single && isFeatureRow(text) && rows.length > 1) {
     const bodies = single[3].split(/\r?\n|\\\\/).map((row) => row.trim()).filter(Boolean);
     if (bodies.length < 2) return null;
     rows = bodies.map((body) => `\\${single[1]}${single[2]}{${body}}`);
     if (!rows.every(isFeatureRow)) return null;
   }
+  if (token.nodeType !== 'feature-stack' && !(rows.length > 1 && rows.every(isFeatureRow))) return null;
   const subscript = Boolean(token.subscript);
   const rowHeight = subscript ? 7 : 9;
   const rowDepth = subscript ? 2 : 3;
   const step = rowHeight + rowDepth + 3;
   const height = rowHeight + 1;
   const depth = (rows.length - 1) * step + rowDepth + 1;
-  const lowering = subscript ? STACK_SUBSCRIPT_LOWERING_PT : 0;
-  return { rows, rowHeight, rowDepth, step, height, depth, lowering,
-    nodeHeight: height - lowering, nodeDepth: depth + lowering,
+  const shift = Number(token.stackYShift || 0);
+  const yShift = Number.isFinite(shift) ? Number(formatTexNumber(shift)) : 0;
+  const lowering = (subscript ? STACK_SUBSCRIPT_LOWERING_PT : 0) - yShift;
+  return { rows, rowHeight, rowDepth, step, height, depth, lowering, yShift,
+    nodeHeight: Math.max(0, height - lowering), nodeDepth: Math.max(0, depth + lowering),
     baseline: depth, totalHeight: height + depth };
 }
 

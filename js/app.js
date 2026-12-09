@@ -17,11 +17,11 @@ import {
   HistoryManager,
 } from './state.js?v=20261201c';
 import { buildPreset } from './presets.js?v=20261201c';
-import { generateArrowLatex, analyzeArrowPlacement } from './latex-gen.js?v=20261204c';
+import { generateArrowLatex, analyzeArrowPlacement } from './latex-gen.js?v=20261208b';
 import { parseForestAst, flattenForestToArrowState } from './forest-flatten.js?v=20261201c';
-import { parseLinedLatexToArrowState } from './latex-import.js?v=20261204c';
-import { renderExampleSvg } from './renderer.js?v=20261204c';
-import { featureStack } from './feature-stack.js?v=20261204c';
+import { parseLinedLatexToArrowState } from './latex-import.js?v=20261208b';
+import { renderExampleSvg } from './renderer.js?v=20261208b';
+import { featureStack, parseStackRow } from './feature-stack.js?v=20261208a';
 
 const STORAGE_KEY = 'syntaxarrow_autosave_v2';
 const SAVED_EX_KEY = 'syntaxarrow_saved_examples_v1';
@@ -503,13 +503,10 @@ function focusFeatureRow(index) {
 function renderFeatureRows(token, stack) {
   const container = document.getElementById('feature-stack-rows');
   container.replaceChildren();
-  const rows = stack.rows.map((text) => {
-    const match = text.match(/^\\(s?(?:mf|hf|af|mvf|feature))\{([\s\S]*)\}(\s*\\ja)?$/);
-    return { macro: match[1], text: match[2], suffix: match[3] || '' };
-  });
+  const rows = stack.rows.map(parseStackRow);
   const sync = () => {
     token.nodeType = 'feature-stack';
-    token.text = rows.map((row) => `\\${row.macro}{${row.text}}${row.suffix}`).join('\n');
+    token.text = rows.map((row) => row.macro === 'plain' ? `\\mbox{${row.text}}` : `\\${row.macro}{${row.text}}${row.suffix}`).join('\n');
   };
   const addRow = (index = rows.length - 1) => {
     rows.splice(index + 1, 0, { macro: rows[index]?.macro || 'mf', text: '', suffix: '' });
@@ -522,7 +519,7 @@ function renderFeatureRows(token, stack) {
     group.className = 'feature-stack-row';
     const type = document.createElement('select');
     type.setAttribute('aria-label', `Feature type for row ${index + 1}`);
-    for (const [value, label] of [['mf', '• F'], ['hf', '+ F'], ['af', '⋆ F'], ['mvf', '∧ F'], ['feature', '[F]'], ['smf', '• F ✓'], ['shf', '+ F ✓'], ['saf', '⋆ F ✓'], ['smvf', '∧ F ✓']]) {
+    for (const [value, label] of [['plain', 'Text'], ['mf', '• F'], ['hf', '+ F'], ['af', '⋆ F'], ['mvf', '∧ F'], ['feature', '[F]'], ['smf', '• F ✓'], ['shf', '+ F ✓'], ['saf', '⋆ F ✓'], ['smvf', '∧ F ✓']]) {
       type.add(new Option(label, value));
     }
     type.value = row.macro;
@@ -530,8 +527,8 @@ function renderFeatureRows(token, stack) {
     const input = document.createElement('input');
     input.type = 'text';
     input.value = row.text;
-    input.placeholder = 'Feature, e.g. case';
-    input.setAttribute('aria-label', `Feature row ${index + 1}`);
+    input.placeholder = row.macro === 'plain' ? 'Text or LaTeX' : 'Feature, e.g. case';
+    input.setAttribute('aria-label', `Stack row ${index + 1}`);
     input.onfocus = () => { ui.lastFocusedTextInput = input; };
     input.oninput = () => { row.text = input.value; sync(); renderCanvasAndCode(); };
     input.onchange = () => {
@@ -563,6 +560,13 @@ function renderFeatureRows(token, stack) {
     container.append(group);
   });
   document.getElementById('feature-stack-add-row').onclick = () => addRow();
+  const yShift = document.getElementById('feature-stack-yshift');
+  yShift.value = stack.yShift;
+  yShift.oninput = () => {
+    token.stackYShift = Number(yShift.value) || 0;
+    renderCanvasAndCode();
+  };
+  yShift.onchange = () => { history.push(state); updateUndoRedoButtons(); };
 }
 
 function renderTokenInspector() {
@@ -673,7 +677,7 @@ function renderConnectorsInspector() {
   const list = document.getElementById('connectors-list');
   list.innerHTML = '';
 
-  const entries = collectTokens(state).filter((e) => e.token.kind === 'token');
+  const entries = collectTokens(state);
   const entryMap = new Map(entries.map((e) => [e.token.id, e]));
 
   if (!state.connectors.length) {
@@ -709,7 +713,8 @@ function renderConnectorsInspector() {
     for (const e of entries) {
       const o = document.createElement('option');
       o.value = e.token.id;
-      o.textContent = tokenSummaryLabel(e.token);
+      o.textContent = e.token.kind === 'token' ? tokenSummaryLabel(e.token)
+        : `${tokenSummaryLabel(e.token)} · line ${e.lineIdx + 1}, item ${e.colIdx + 1}`;
       sel.appendChild(o);
     }
   });
@@ -1163,7 +1168,7 @@ function setupCanvasInteractions() {
       if (ui.mode === 'connect') {
         e.stopPropagation();
         const entry = findTokenEntry(state, tid);
-        if (!entry || entry.token.kind !== 'token') return;
+        if (!entry) return;
         if (!ui.connectSourceId) {
           ui.connectSourceId = tid;
           document.getElementById('connect-banner-text').innerHTML = 'Now click the <strong>target token</strong> where the arrow ends…';
@@ -1463,7 +1468,6 @@ function wireEvents() {
 
     if (act === 'add-right') insertTokenRelative(tok.id, 'right', 'word');
     else if (act === 'arrow') {
-      if (tok.kind !== 'token') return;
       setMode('connect');
       ui.connectSourceId = tok.id;
       document.getElementById('connect-banner-text').innerHTML = 'Now click the <strong>target token</strong> where the arrow ends…';
@@ -1492,9 +1496,9 @@ function wireEvents() {
   });
 
   document.getElementById('conn-add-manual-btn').onclick = () => {
-    const entries = collectTokens(state).filter((e) => e.token.kind === 'token');
+    const entries = collectTokens(state);
     if (entries.length < 2) return;
-    const fromId = ui.selectedTokenId && findToken(state, ui.selectedTokenId)?.kind === 'token'
+    const fromId = ui.selectedTokenId && findToken(state, ui.selectedTokenId)
       ? ui.selectedTokenId : entries[0].token.id;
     const toId = entries.find((e) => e.token.id !== fromId)?.token.id || entries[0].token.id;
     const conn = makeConnector(fromId, toId);

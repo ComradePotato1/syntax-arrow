@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>SyntaxArrow — Lined Example Arrow Builder</title>
-  <link rel="stylesheet" href="styles.css?v=20261204e" />
+  <link rel="stylesheet" href="styles.css?v=20261208b" />
 </head>
 <body>
   <div id="app" class="app-shell">
@@ -237,9 +237,13 @@
               </div>
 
               <div id="feature-stack-editor" class="hidden">
-                <div class="field"><span>Feature rows</span></div>
+                <div class="field"><span>Stack rows</span></div>
                 <div id="feature-stack-rows"></div>
                 <button id="feature-stack-add-row" class="btn-mini">+ Add row</button>
+                <label class="field stack-shift-field" title="Move the entire stack and its arrow anchors. Positive values move up; negative values move down.">
+                  <span>Y shift (pt; + up, − down)</span>
+                  <input id="feature-stack-yshift" type="number" step="0.5" value="0" />
+                </label>
               </div>
 
               <div id="tok-style-controls">
@@ -889,6 +893,6 @@
     </div>
   </div>
 
-  <script type="module" src="js/app.js?v=20261204e"></script>
+  <script type="module" src="js/app.js?v=20261208b"></script>
 </body>
 </html>

@@ -14,7 +14,7 @@ import {
 import { generateArrowLatex } from '../js/latex-gen.js';
 import { parseForestAst, flattenForestToArrowState } from '../js/forest-flatten.js';
 import { parseLinedLatexToArrowState } from '../js/latex-import.js';
-import { featureStack, featureLineLayout, subscriptLoweringPt } from '../js/feature-stack.js';
+import { featureStack, featureLineLayout, subscriptLoweringPt, parseStackRow } from '../js/feature-stack.js';
 
 const passed = [];
 const failed = [];
@@ -294,7 +294,7 @@ const stackedState = {
 const stackedLatex = generateArrowLatex(stackedState);
 snippets.stacked_features = stackedLatex;
 assert(featureStack(stacked).rows.length === 3 && (stackedLatex.match(/\\tkn\{stack\}/g) || []).length === 1, 'stacked features keep all rows in one named node');
-assert(stackedLatex.includes('\\shortstack[c]') && stackedLatex.includes('text depth=30.179032pt'), 'stack export uses tall brackets and a full-height anchor box');
+assert(stackedLatex.includes('\\shortstack[c]') && stackedLatex.includes('text depth=30.179pt'), 'stack export uses tall brackets and a full-height anchor box');
 assert(stackedLatex.includes('yshift=-3pt') && stackedLatex.includes('yshift=2pt'), 'stacked feature arrow Y-shifts retain point units and signs');
 const stackLayout = featureLineLayout(stackedState);
 assert(stackLayout.lines[0].depth > stackLayout.stacks.get(stacked.id).nodeDepth + 4 && stackLayout.lines[1].baseline > stackLayout.lines[0].depth, 'stacked examples reserve clearance for arrows and the following line');
@@ -322,4 +322,49 @@ assert(restoredStackToken.nodeType === 'feature-stack', 'imported multiline stac
 assert(subscriptLoweringPt(makeToken('\\mf{case}', {subscript: true})) === 1.8636, 'ordinary feature baseline matches the compiled textsubscript box');
 assert(subscriptLoweringPt(makeToken('\\smf{case}', {subscript: true})) === 1.9176 && subscriptLoweringPt(makeToken('\\hf{number}\\ja', {subscript: true})) === 1.9176, 'satisfied features account for the taller checkmark');
 assert(Math.abs(subscriptLoweringPt(stacked) * 15.5 / 10.95 - 4.5) < 0.000001, 'stack baseline retains its explicitly exported lowering');
+
+const mixedStack = makeToken('\\mbox{Mixed Case [text]}\n\\mf{case}\n\\mbox{$\\phi$}', {
+  name: 'mixedstack', nodeType: 'feature-stack', subscript: true, stackYShift: 2.5,
+});
+const mixedStackState = { ...stackedState, lines: [makeLine([makeToken('They'), mixedStack, stackedTarget]), makeLine([makeToken('Next line')])], connectors: [makeConnector(mixedStack.id, stackedTarget.id, {fromYShift: -3, toYShift: 2})] };
+const mixedStackLatex = generateArrowLatex(mixedStackState);
+snippets.mixed_shifted_stack = mixedStackLatex;
+const mixedStackImported = parseLinedLatexToArrowState(mixedStackLatex).lines[0].tokens.find(token => token.name === 'mixedstack');
+assert(mixedStackImported.text === mixedStack.text && mixedStackImported.stackYShift === 2.5 && mixedStackImported.subscript, 'mixed plain and feature rows preserve their text, size, and Y-shift on import');
+assert(parseStackRow(featureStack(mixedStack).rows[0]).text === 'Mixed Case [text]' && parseStackRow(featureStack(mixedStack).rows[0]).macro === 'plain', 'plain rows preserve casing and literal brackets');
+assert(!/\d+\.\d*0pt/.test(mixedStackLatex) && !/\d+\.\d{5,}pt/.test(mixedStackLatex), 'generated stack dimensions omit trailing zeroes and excessive precision');
+for (const subscript of [false, true]) {
+  for (const shift of [-25, -2.5, 0, 4.75, 40]) {
+    const token = {...mixedStack, subscript, stackYShift: shift};
+    const sample = {...mixedStackState, lines: [makeLine([token, stackedTarget])]};
+    const reimported = parseLinedLatexToArrowState(generateArrowLatex(sample));
+    const result = reimported.lines[0].tokens.find(t => t.name === 'mixedstack');
+    assert((result.stackYShift || 0) === shift && !!result.subscript === subscript && result.text === token.text, `stack shift ${shift}pt round-trips at ${subscript ? 'script' : 'normal'} size`);
+    assert(generateArrowLatex(reimported) === generateArrowLatex(sample), `stack shift ${shift}pt exports without accumulated shift or spacing`);
+  }
+}
+const emptyTextStack = makeToken('\\mbox{}\n\\mf{case}\n\\mbox{}', {name: 'emptyrows', nodeType: 'feature-stack'});
+const emptyTextState = {...singleStackState, lines: [makeLine([emptyTextStack])]};
+assert(parseLinedLatexToArrowState(generateArrowLatex(emptyTextState)).lines[0].tokens[0].text === emptyTextStack.text, 'empty plain rows survive import and retain their vertical space');
+assert(featureStack(makeToken('plain\nwords')) === null, 'plain multiline words become stacks only with an explicit stack node type');
+
+const bracketOpen = makeLbOpen('CP', {name: 'cp'}), bracketClose = makeLbClose({name: 'endcp'});
+const bracketWord = makeToken('word', {name: 'w'});
+const bracketState = {lines: [makeLine([bracketOpen, makeLbOpen('DP'), bracketWord, makeLbClose(), bracketClose])], connectors: [makeConnector(bracketWord.id, bracketOpen.id), makeConnector(bracketOpen.id, bracketClose.id, {direction: 'above', raMode:'u-above'})], annotations: [], callouts: []};
+const bracketLatex = generateArrowLatex(bracketState);
+snippets.bracket_arrows = bracketLatex;
+const bracketRestored = parseLinedLatexToArrowState(bracketLatex);
+const restoredById = new Map(bracketRestored.lines[0].tokens.map(t=>[t.id,t]));
+assert(bracketRestored.lines[0].tokens.map(t=>t.kind).join() === bracketState.lines[0].tokens.map(t=>t.kind).join(), 'named arrow brackets preserve nested bracket structure on import');
+assert(bracketRestored.connectors.length===2 && restoredById.get(bracketRestored.connectors[0].toId).kind==='lb-open' && restoredById.get(bracketRestored.connectors[1].toId).kind==='lb-close', 'arrows restore references to both opening and closing brackets');
+assert(generateArrowLatex(bracketRestored)===bracketLatex, 'bracket arrow import/export preserves node names and spacing');
+const autoBracketState={...bracketState, lines:[makeLine([makeLbOpen('CP'), {...bracketOpen,name:''}, bracketWord, {...bracketClose,name:''}, makeLbClose()])]};
+const autoBracketLatex=generateArrowLatex(autoBracketState);
+const autoBracketRestored=parseLinedLatexToArrowState(autoBracketLatex);
+assert(autoBracketRestored.lines[0].tokens.length===5 && autoBracketRestored.connectors.length===2 && !autoBracketLatex.includes('\\lb{CP}{'), 'automatic bracket node names keep enclosing unnamed brackets safe');
+const closingOnly={...bracketState,lines:[makeLine([makeLbOpen('DP'),makeToken('plain'),bracketClose])],connectors:[makeConnector(bracketClose.id,bracketClose.id)]};
+const closingRestored=parseLinedLatexToArrowState(generateArrowLatex(closingOnly));
+assert(closingRestored.lines[0].tokens.map(t=>t.kind).join()==='lb-open,token,lb-close' && closingRestored.connectors.length===1, 'a closing bracket reference alone emits a balanced editable group');
+removeTokensWithMatchingBrackets(bracketRestored,[bracketRestored.lines[0].tokens[0].id]);
+assert(bracketRestored.connectors.length===0 && bracketRestored.lines[0].tokens.length===3, 'deleting a bracket removes its partner and cleans bracket arrow references');
 print(JSON.stringify({ passed, failed, snippets }));
