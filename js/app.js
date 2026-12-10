@@ -1420,6 +1420,11 @@ function wireEvents() {
   forestButton.onkeydown = (event) => {
     if (event.key === 'Enter' || event.key === ' ') event.stopPropagation();
   };
+  const glossButton = document.getElementById('open-syntax-gloss');
+  glossButton.onclick = () => window.location.assign('https://comradepotato1.github.io/syntax-gloss/');
+  glossButton.onkeydown = (event) => {
+    if (event.key === 'Enter' || event.key === ' ') event.stopPropagation();
+  };
   document.getElementById('mode-select-btn').onclick = () => setMode('select');
   document.getElementById('mode-connect-btn').onclick = () => setMode('connect');
   document.getElementById('connect-cancel-btn').onclick = () => setMode('select');
