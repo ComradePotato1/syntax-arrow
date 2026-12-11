@@ -589,7 +589,7 @@ function parseDrawStyleOpts(optParts) {
       arrowHead = opt;
     } else if (opt === '*->' || opt === 'o->') {
       arrowHead = 'o->';
-    } else if (opt === 'o') {
+    } else if (opt === 'o' || opt === '*-*') {
       arrowHead = 'o-o';
     } else if (opt.startsWith('rounded corners')) {
       roundedCorners = true;

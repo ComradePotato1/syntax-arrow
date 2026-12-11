@@ -318,7 +318,7 @@ export function parseForestAst(rawInput) {
     else if (opts.includes('*->')) arrowHead = 'o->';
     else if (opts.includes('->') || opts.includes('mvt')) arrowHead = '->';
     else if (opts.includes('<-')) arrowHead = '<-';
-    else if (opts.includes('binding') || opts.includes('agree') || /\bo\b/.test(opts)) arrowHead = 'o-o';
+    else if (opts.includes('*-*') || opts.includes('binding') || opts.includes('agree') || /\bo\b/.test(opts)) arrowHead = 'o-o';
 
     let linePattern = 'solid';
     if (opts.includes('densely dashed') || opts.includes('reconstruct')) linePattern = 'densely dashed';

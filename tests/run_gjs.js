@@ -15,6 +15,7 @@ import { generateArrowLatex } from '../js/latex-gen.js';
 import { parseForestAst, flattenForestToArrowState } from '../js/forest-flatten.js';
 import { parseLinedLatexToArrowState } from '../js/latex-import.js';
 import { featureStack, featureLineLayout, subscriptLoweringPt, parseStackRow } from '../js/feature-stack.js';
+import Gio from 'gi://Gio';
 
 const passed = [];
 const failed = [];
@@ -44,7 +45,7 @@ assert(snippets.preset_ex7.includes('\\vspace{\\BelowArrowSkip}'), 'ex7 includes
 assert(snippets.preset_ex8.includes('\\draw [mvt] (b.north) -- ++(0, \\ArrowHeight) -| (a.north);'), 'ex8 uses manual \\draw [mvt] above');
 assert(!snippets.preset_ex8.includes('\\AboveArrowSkip'), 'ex8 does not emit \\AboveArrowSkip inside \\ex...\\xe');
 assert(snippets.preset_ex9.includes('node [arrow-label] {foo}'), 'ex9 uses manual draw with arrow-label');
-assert(snippets.preset_ex10.includes('\\draw [binding] (b.south) -- ++(0, -\\ArrowHeight) -| (a.south);'), 'ex10 uses manual [binding]');
+assert(snippets.preset_ex10.includes('\\draw [*-*, rounded corners=1pt, semithick] (b.south) -- ++(0, -\\ArrowHeight) -| (a.south);'), 'ex10 uses native filled-circle endpoints');
 
 // 3. Test forest flattening with parent hierarchy (\lb{Parent}{...}) and linear subscript features
 const forestEx11 = `\\begin{forest}
@@ -367,4 +368,25 @@ const closingRestored=parseLinedLatexToArrowState(generateArrowLatex(closingOnly
 assert(closingRestored.lines[0].tokens.map(t=>t.kind).join()==='lb-open,token,lb-close' && closingRestored.connectors.length===1, 'a closing bracket reference alone emits a balanced editable group');
 removeTokensWithMatchingBrackets(bracketRestored,[bracketRestored.lines[0].tokens[0].id]);
 assert(bracketRestored.connectors.length===0 && bracketRestored.lines[0].tokens.length===3, 'deleting a bracket removes its partner and cleans bracket arrow references');
+// Regression: the class's position-1 marking drops the target dot on this
+// dashed curve with shifted endpoints and a feature-stack token in between.
+const dotFixture = Gio.File.new_for_uri(import.meta.url).get_parent().get_child('fixtures/curved-dot-endpoints.tex');
+const [, dotBytes] = dotFixture.load_contents(null);
+const dotState = parseLinedLatexToArrowState(new TextDecoder().decode(dotBytes));
+const dotConnector = dotState.connectors.find(c => c.arrowHead === 'o-o');
+assert(dotConnector?.routing === 'curved' && dotConnector.linePattern === 'dashed' && dotConnector.looseness === 0.6, 'dashed-dot regression imports the original curved connector');
+assert(dotConnector.fromYShift === -4 && dotConnector.toYShift === -4 && dotConnector.toXShift === 0.4, 'dashed-dot regression retains endpoint shifts');
+const dotLatex = generateArrowLatex(dotState);
+snippets.curved_dot_endpoints = dotLatex;
+const restoredDot = parseLinedLatexToArrowState(dotLatex).connectors.find(c => c.arrowHead === 'o-o');
+assert(restoredDot?.routing === 'curved' && restoredDot.linePattern === 'dashed' && restoredDot.looseness === 0.6 && restoredDot.toXShift === 0.4 && restoredDot.fromYShift === -4, 'native filled circles retain the curved connector and shifts after re-import');
+for (const routing of ['right-angle', 'curved']) {
+  for (const linePattern of ['solid', 'dashed', 'dotted']) {
+    const sample = {...dotState, connectors: [{...dotConnector, routing, linePattern}]};
+    const latex = generateArrowLatex(sample);
+    const restored = parseLinedLatexToArrowState(latex).connectors[0];
+    assert(restored.arrowHead === 'o-o' && restored.linePattern === linePattern && restored.routing === routing, `both dot endpoints survive ${routing} / ${linePattern} export and import`);
+    snippets[`dot_endpoints_${routing}_${linePattern}`] = latex;
+  }
+}
 print(JSON.stringify({ passed, failed, snippets }));

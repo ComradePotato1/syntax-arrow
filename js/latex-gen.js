@@ -340,13 +340,11 @@ export function generateArrowLatex(state) {
       drawOpts.push('mvt');
       if (pat === 'densely dashed') drawOpts.push('reconstruct');
       else if (pat !== 'solid') drawOpts.push(pat);
-    } else if (head === 'o-o' && thick === 'semithick' && pat === 'solid' && rounded) {
-      drawOpts.push('binding');
-    } else if (head === 'o-o' && thick === 'very thick' && pat === 'dotted' && rounded) {
-      drawOpts.push('agree');
     } else {
       if (head === 'o-o') {
-        drawOpts.push('o');
+        // Native tips reliably draw both endpoints; the class's `o` marking
+        // decoration can skip position 1 on curved paths through rounding.
+        drawOpts.push('*-*');
         if (rounded) drawOpts.push('rounded corners=1pt');
       } else if (head === 'o->') {
         drawOpts.push('*->');
