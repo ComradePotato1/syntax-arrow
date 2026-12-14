@@ -102,7 +102,7 @@ for (const [fixtureIndex, fixture] of fixtures.entries()) {
     }
   }
 }
-for (const text of ['\\feature{\\abar}', '\\mf{$\\abar$}', '\\textsubscript{\\feature{\\abar}}', '\\feature{\\abar}\n\\mf{$\\phi$}']) {
+for (const text of ['\\feature{\\abar}', '\\mf{$\\abar$}', '\\textsubscript{\\feature{\\abar}}', '\\feature{\\abar}\n\\mf{$\\phi$}', '\\feature{\\xbar{A}}', '\\mf{$\\xbar{A}$}', '\\textsubscript{\\feature{\\xbar{A}}}', '\\feature{\\xbar{A}}\n\\mf{$\\phi$}']) {
   for (const subscript of [false, true]) {
     const token = makeToken(text, {subscript});
     const layers = Object.fromEntries([
