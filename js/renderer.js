@@ -121,11 +121,11 @@ function formatInlineLatex(rawText, opts = {}) {
   let subscript = isTokenSub;
 
   function pushFeatSegments(satPrefix, kind, val, inSub) {
-    const body = (val || '').split(/(\$[^$]*\$)/g).filter(Boolean).map((part) => ({
-      text: part.replace(/\$/g, ''),
-      math: part.startsWith('$'),
-      smallCaps: !part.startsWith('$'),
-      sub: inSub,
+    // Parse nested macros too, so \abar (expanded to \xbar{A}) carries
+    // its overline into ordinary, subscript, and stacked feature rows.
+    const body = formatInlineLatex(val || '', { subscript: inSub }).segments.map((seg) => ({
+      ...seg,
+      smallCaps: !seg.math && !seg.overbar && !seg.preserveCase,
     }));
     if (satPrefix === 's') segments.push({ text: '\u00a0', satisfied: true });
     segments.push({ text: '[', sub: inSub });
@@ -172,7 +172,7 @@ function formatInlineLatex(rawText, opts = {}) {
   }
 
   let segments = [];
-  const tokenRegex = /\\xbar\{([^}]*)\}|\\head\{([^}]*)\}|\\(past|pres)\b|\\tr\{([^}]*)\}|\\ind\{([^}]*)\}|\\textsubscript\{([^{}]*(?:\{[^{}]*\}[^{}]*)*)\}|\\spec\{([^}]*)\}|\\comp\{([^}]*)\}|\\textsc\{([^}]*)\}|\\lb\{([^}]*)\}\{([^}]*)\}|\\(s?)(mf|hf|af|mvf|feature)\{([^}]*)\}|\$([^$]+)\$|(\\gap)\b/g;
+  const tokenRegex = /\\xbar\{([^}]*)\}|\\head\{([^}]*)\}|\\(past|pres)\b|\\tr\{([^}]*)\}|\\ind\{([^}]*)\}|\\textsubscript\{([^{}]*(?:\{[^{}]*(?:\{[^{}]*\}[^{}]*)*\}[^{}]*)*)\}|\\spec\{([^}]*)\}|\\comp\{([^}]*)\}|\\textsc\{([^}]*)\}|\\lb\{([^}]*)\}\{([^}]*)\}|\\(s?)(mf|hf|af|mvf|feature)\{([^{}]*(?:\{[^{}]*\}[^{}]*)*)\}|\$([^$]+)\$|(\\gap)\b/g;
   let last = 0;
   let m;
   while ((m = tokenRegex.exec(s)) !== null) {
@@ -211,18 +211,20 @@ function formatInlineLatex(rawText, opts = {}) {
       pushFeatSegments(m[12], m[13], m[14], isTokenSub);
     } else if (m[15] !== undefined) {
       const math = m[15];
-      const scriptRegex = /([_^])(?:\{([^{}]*)\}|([^{}]))/gu;
+      const scriptRegex = /\\xbar\{([^{}]*)\}|([_^])(?:\{([^{}]*)\}|([^{}]))/gu;
       let mathLast = 0;
       for (const script of math.matchAll(scriptRegex)) {
         if (script.index > mathLast) {
           segments.push({ text: math.slice(mathLast, script.index), math: true, italic: true, sub: isTokenSub });
         }
-        segments.push({
-          text: script[2] ?? script[3],
+        if (script[1] !== undefined) {
+          segments.push({ text: script[1], overbar: true, sub: isTokenSub });
+        } else segments.push({
+          text: script[3] ?? script[4],
           math: true,
           scriptSpace: true,
-          sub: script[1] === '_',
-          sup: script[1] === '^',
+          sub: script[2] === '_',
+          sup: script[2] === '^',
           nestedSub: isTokenSub,
         });
         mathLast = script.index + script[0].length;

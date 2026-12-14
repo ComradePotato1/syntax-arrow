@@ -1,5 +1,6 @@
 import Gio from 'gi://Gio';
 import { renderExampleSvg } from '../js/renderer.js';
+import { makeToken, makeLine } from '../js/state.js?v=20261201c';
 
 // Reference coordinates were extracted from two-pass pdflatex runs of each
 // fixture's LaTeX using ling-200b.cls, Libertine, newtxmath, and MnSymbol.
@@ -101,4 +102,22 @@ for (const [fixtureIndex, fixture] of fixtures.entries()) {
     }
   }
 }
-print(`${checks} TeX spacing and shifted-arrow checks passed. Maximum error ${maximumError.toFixed(6)}px.`);
+for (const text of ['\\feature{\\abar}', '\\mf{$\\abar$}', '\\textsubscript{\\feature{\\abar}}', '\\feature{\\abar}\n\\mf{$\\phi$}']) {
+  for (const subscript of [false, true]) {
+    const token = makeToken(text, {subscript});
+    const layers = Object.fromEntries([
+      '#layer-annotations', '#layer-content', '#layer-connectors',
+      '#layer-callouts', '#layer-overlay', 'defs',
+    ].map(name => [name, new SvgNode('g')]));
+    renderExampleSvg({querySelector: name => layers[name]}, {lines:[makeLine([token])], connectors:[], annotations:[], callouts:[]}, {});
+    const all = [];
+    function visit(node) { all.push(node); for (const child of node.children || []) visit(child); }
+    visit(layers['#layer-content']);
+    const rendered = all.filter(node => node.text !== undefined).map(node => node.text).join('');
+    if (/[\\{}$]/.test(rendered) || !all.some(node => node.attrs?.['text-decoration'] === 'overline' && node.children.some(child => child.text === 'A'))) {
+      throw new Error(`Feature should display an overlined A, with no raw macro: ${text}, subscript=${subscript}: ${rendered}`);
+    }
+    checks++;
+  }
+}
+print(`${checks} TeX spacing, shifted-arrow, and feature rendering checks passed. Maximum error ${maximumError.toFixed(6)}px.`);

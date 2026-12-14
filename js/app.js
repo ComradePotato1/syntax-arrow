@@ -20,7 +20,7 @@ import { buildPreset } from './presets.js?v=20261201c';
 import { generateArrowLatex, analyzeArrowPlacement } from './latex-gen.js?v=20261210a';
 import { parseForestAst, flattenForestToArrowState } from './forest-flatten.js?v=20261210a';
 import { parseLinedLatexToArrowState } from './latex-import.js?v=20261210a';
-import { renderExampleSvg } from './renderer.js?v=20261208b';
+import { renderExampleSvg } from './renderer.js?v=20261214a';
 import { featureStack, parseStackRow } from './feature-stack.js?v=20261208a';
 
 const STORAGE_KEY = 'syntaxarrow_autosave_v2';
